@@ -3,90 +3,385 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request; // <-- INI YANG KURANG!
+use Illuminate\Http\Request;
 use App\Models\Program;
 use App\Models\Registration;
 use App\Models\Address;
+use App\Models\PiagamCertificate;
+use App\Models\AlumniCertificate;
+use App\Models\AlumniProgram;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class PublicStatisticController extends Controller
 {
-
-public function index()
-{
-    $programs = Program::where('status', 'published')->get();
-    return view('public.index', compact('programs'));
-}
-
-
-    public function showProgramStats($programId)
+    public function index()
     {
-        $program = Program::findOrFail($programId);
-
-        // Mengambil jumlah peserta per provinsi untuk grafik
-        $stats = Address::whereIn('user_id', function($query) use ($programId) {
-            $query->select('user_id')->from('registrations')->where('program_id', $programId);
-        })
-        ->select('provinsi', DB::raw('count(*) as total'))
-        ->groupBy('provinsi')
-        ->get();
-
-        // Mengambil data lengkap alamat untuk pemetaan kabupaten kustom
-        $participantsData = Address::whereIn('user_id', function($query) use ($programId) {
-            $query->select('user_id')->from('registrations')->where('program_id', $programId);
-        })
-        ->select('provinsi', 'kabupaten')
-        ->get();
-
-        // Data statistik umum
-        $totalPeserta = Registration::where('program_id', $programId)->count();
-
-        return view('public.statistics', compact('program', 'stats', 'participantsData', 'totalPeserta'));
+        Program::clearPublicSlugCache();
+        $programs = Program::where('status', 'published')->get();
+        return view('public.index', compact('programs'));
     }
 
-    public function mapData($programId)
+    /**
+     * Ambil user_id untuk 3 layer data:
+     * 1. pendaftar (semua pendaftar program)
+     * 2. official (Official Peserta: sudah punya final_id_number atau status passed)
+     * 3. alumni (Alumni: sudah punya sertifikat/piagam terbit pada program ini)
+     */
+    private function getProgramLayerUserIds(int $programId): array
     {
-        // Mengambil data koordinat (termasuk provinsi untuk agregasi peta choropleth)
-        $participants = Address::whereIn('user_id', function($query) use ($programId) {
-            $query->select('user_id')
-                ->from('registrations')
-                ->where('program_id', $programId)
-                ->whereNotNull('final_id_number'); // Hanya peserta resmi terverifikasi
-        })->select('provinsi', 'kabupaten')->get();
+        $pendaftarUserIds = Registration::where('program_id', $programId)
+            ->pluck('user_id')
+            ->filter()
+            ->unique()
+            ->values();
 
-        // Data ini akan dikirim ke Leaflet.js
-        return response()->json($participants);
+        $officialUserIds = Registration::where('program_id', $programId)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('final_id_number')
+                        ->where('final_id_number', '!=', '');
+                })->orWhere('status', 'passed');
+            })
+            ->pluck('user_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        // Alumni via PiagamCertificate milik program ini yang sudah memiliki file_path / status terbit
+        $piagamUserIds = PiagamCertificate::query()
+            ->join('registrations', 'piagam_certificates.participant_id', '=', 'registrations.id')
+            ->where('piagam_certificates.program_id', $programId)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('piagam_certificates.file_path')
+                        ->where('piagam_certificates.file_path', '!=', '');
+                })->orWhereIn('piagam_certificates.status', ['generated', 'published']);
+            })
+            ->pluck('registrations.user_id');
+
+        // Alumni via AlumniCertificate yang terhubung ke AlumniProgram milik program ini
+        $alumniProgramIds = AlumniProgram::where('program_id', $programId)->pluck('id');
+        $alumniCertUserIds = $alumniProgramIds->isNotEmpty()
+            ? AlumniCertificate::whereIn('alumni_program_id', $alumniProgramIds)
+                ->where(function ($q) {
+                    $q->where(function ($sub) {
+                        $sub->whereNotNull('file_path')->where('file_path', '!=', '');
+                    })->orWhere(function ($sub) {
+                        $sub->whereNotNull('certificate_number')->where('certificate_number', '!=', '');
+                    });
+                })
+                ->pluck('user_id')
+            : collect();
+
+        $alumniUserIds = $piagamUserIds
+            ->merge($alumniCertUserIds)
+            ->filter()
+            ->unique()
+            ->values();
+
+        return [
+            'pendaftar' => $pendaftarUserIds,
+            'official'  => $officialUserIds,
+            'alumni'    => $alumniUserIds,
+        ];
     }
-public function participants(Request $request, $programId)
-{
-    $program = Program::findOrFail($programId);
 
-    // Query peserta yang sudah lolos (final_id_number tidak null)
-    $query = Registration::with(['user.profile', 'user.address', 'user.verification'])
-        ->where('program_id', $programId)
-        ->whereNotNull('final_id_number')
-        ->whereHas('user.address', function($q) use ($request) {
-            if ($request->filled('provinsi')) $q->where('provinsi', $request->provinsi);
-            if ($request->filled('kabupaten')) $q->where('kabupaten', $request->kabupaten);
-        });
-
-    $participants = $query->paginate(12);
-
-    // List unik untuk filter
-    $provinces = Address::distinct()->pluck('provinsi');
-    $regencies = $request->provinsi ? Address::where('provinsi', $request->provinsi)->distinct()->pluck('kabupaten') : [];
-
-    return view('public.participants', compact('program', 'participants', 'provinces', 'regencies'));
-}
-
-    public function mapDataAll()
+    /**
+     * Ambil user_id untuk 3 layer data secara kumulatif (seluruh program).
+     */
+    private function getAllProgramLayerUserIds(): array
     {
-        $participants = Address::whereIn('user_id', function($query) {
-            $query->select('user_id')
-                ->from('registrations')
-                ->whereNotNull('final_id_number');
-        })->select('provinsi', 'kabupaten')->get();
+        $pendaftarUserIds = Registration::query()
+            ->pluck('user_id')
+            ->filter()
+            ->unique()
+            ->values();
 
-        return response()->json($participants);
+        $officialUserIds = Registration::query()
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('final_id_number')
+                        ->where('final_id_number', '!=', '');
+                })->orWhere('status', 'passed');
+            })
+            ->pluck('user_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $piagamUserIds = PiagamCertificate::query()
+            ->join('registrations', 'piagam_certificates.participant_id', '=', 'registrations.id')
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('piagam_certificates.file_path')
+                        ->where('piagam_certificates.file_path', '!=', '');
+                })->orWhereIn('piagam_certificates.status', ['generated', 'published']);
+            })
+            ->pluck('registrations.user_id');
+
+        $alumniCertUserIds = AlumniCertificate::query()
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('file_path')->where('file_path', '!=', '');
+                })->orWhere(function ($sub) {
+                    $sub->whereNotNull('certificate_number')->where('certificate_number', '!=', '');
+                });
+            })
+            ->pluck('user_id');
+
+        $alumniUserIds = $piagamUserIds
+            ->merge($alumniCertUserIds)
+            ->filter()
+            ->unique()
+            ->values();
+
+        return [
+            'pendaftar' => $pendaftarUserIds,
+            'official'  => $officialUserIds,
+            'alumni'    => $alumniUserIds,
+        ];
+    }
+
+    /**
+     * Saring alamat agar nilai placeholder ('-', kosong, N/A) tidak mengotori grafik & tabel provinsi.
+     */
+    private function applyValidProvinceFilter($query)
+    {
+        return $query
+            ->whereNotNull('provinsi')
+            ->whereRaw("TRIM(provinsi) != ''")
+            ->whereRaw("TRIM(provinsi) != '-'")
+            ->whereRaw("UPPER(TRIM(provinsi)) != 'N/A'");
+    }
+
+    /**
+     * Bangun struktur lengkap 1 layer (total, stats provinsi valid, dan data alamat untuk peta).
+     */
+    private function buildLayerData(Collection $userIds, int $totalOverride = null): array
+    {
+        if ($userIds->isEmpty()) {
+            return [
+                'total'        => $totalOverride ?? 0,
+                'provinces'    => 0,
+                'stats'        => [],
+                'participants' => [],
+            ];
+        }
+
+        $stats = $this->applyValidProvinceFilter(Address::whereIn('user_id', $userIds))
+            ->select(DB::raw('UPPER(TRIM(provinsi)) as provinsi'), DB::raw('count(*) as total'))
+            ->groupBy(DB::raw('UPPER(TRIM(provinsi))'))
+            ->orderByDesc('total')
+            ->get()
+            ->map(fn ($row) => [
+                'provinsi' => (string) $row->provinsi,
+                'total'    => (int) $row->total,
+            ])
+            ->values()
+            ->all();
+
+        $participants = $this->applyValidProvinceFilter(Address::whereIn('user_id', $userIds))
+            ->select('provinsi', 'kabupaten')
+            ->get()
+            ->map(fn ($row) => [
+                'provinsi'  => trim((string) $row->provinsi),
+                'kabupaten' => trim((string) ($row->kabupaten ?? '')),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'total'        => $totalOverride ?? $userIds->count(),
+            'provinces'    => count($stats),
+            'stats'        => $stats,
+            'participants' => $participants,
+        ];
+    }
+
+    public function showProgramStats(Request $request, string $program)
+    {
+        Program::clearPublicSlugCache();
+        $programModel = Program::resolveBySlugOrId($program);
+        abort_if(!$programModel, 404);
+
+        // Redirect permanen URL lama berbasis angka ID ke URL slug nama program
+        $canonicalSlug = $programModel->public_slug;
+        if (ctype_digit($program) && $program !== $canonicalSlug) {
+            return redirect()->route(
+                'public.program.stats',
+                array_merge(['program' => $canonicalSlug], $request->query()),
+                301
+            );
+        }
+
+        $layerUserIds = $this->getProgramLayerUserIds($programModel->id);
+
+        $totalPendaftar = Registration::where('program_id', $programModel->id)->count();
+        $totalOfficial = Registration::where('program_id', $programModel->id)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('final_id_number')
+                        ->where('final_id_number', '!=', '');
+                })->orWhere('status', 'passed');
+            })
+            ->count();
+        $totalAlumni = $layerUserIds['alumni']->count();
+
+        $layers = [
+            'pendaftar' => array_merge(
+                [
+                    'key'              => 'pendaftar',
+                    'label'            => 'Pendaftar',
+                    'title'            => 'Total Pendaftar Program',
+                    'description'      => 'Seluruh calon peserta yang telah mendaftar pada program ini.',
+                    'participantLabel' => 'Pendaftar',
+                    'theme'            => 'sky',
+                    'chartColor'       => '#0284c7',
+                    'chartHoverColor'  => '#0369a1',
+                ],
+                $this->buildLayerData($layerUserIds['pendaftar'], $totalPendaftar)
+            ),
+            'official' => array_merge(
+                [
+                    'key'              => 'official',
+                    'label'            => 'Official Peserta',
+                    'title'            => 'Total Official Peserta',
+                    'description'      => 'Peserta yang telah lolos seleksi dan diterima resmi sebagai Official Peserta.',
+                    'participantLabel' => 'Official Peserta',
+                    'theme'            => 'emerald',
+                    'chartColor'       => '#059669',
+                    'chartHoverColor'  => '#047857',
+                ],
+                $this->buildLayerData($layerUserIds['official'], $totalOfficial)
+            ),
+            'alumni' => array_merge(
+                [
+                    'key'              => 'alumni',
+                    'label'            => 'Alumni',
+                    'title'            => 'Total Alumni Bersertifikat',
+                    'description'      => 'Peserta yang telah menyelesaikan program dan memiliki sertifikat resmi.',
+                    'participantLabel' => 'Alumni',
+                    'theme'            => 'amber',
+                    'chartColor'       => '#d97706',
+                    'chartHoverColor'  => '#b45309',
+                ],
+                $this->buildLayerData($layerUserIds['alumni'], $totalAlumni)
+            ),
+        ];
+
+        $initialLayer = in_array($request->query('layer'), ['pendaftar', 'official', 'alumni'], true)
+            ? $request->query('layer')
+            : 'pendaftar';
+
+        // Kompatibilitas variabel lama
+        $stats = collect($layers[$initialLayer]['stats'])->map(fn ($r) => (object) $r);
+        $participantsData = $layers[$initialLayer]['participants'];
+        $totalPeserta = $layers[$initialLayer]['total'];
+
+        return view('public.statistics', [
+            'program'          => $programModel,
+            'layers'           => $layers,
+            'initialLayer'     => $initialLayer,
+            'stats'            => $stats,
+            'participantsData' => $participantsData,
+            'totalPeserta'     => $totalPeserta,
+        ]);
+    }
+
+    public function mapData(Request $request, string $program)
+    {
+        $programModel = Program::resolveBySlugOrId($program);
+        abort_if(!$programModel, 404);
+
+        $layerUserIds = $this->getProgramLayerUserIds($programModel->id);
+
+        if ($request->boolean('layers')) {
+            return response()->json([
+                'pendaftar' => $this->buildLayerData($layerUserIds['pendaftar'])['participants'],
+                'official'  => $this->buildLayerData($layerUserIds['official'])['participants'],
+                'alumni'    => $this->buildLayerData($layerUserIds['alumni'])['participants'],
+            ]);
+        }
+
+        $layer = $request->query('layer', 'official');
+        $targetIds = $layerUserIds[$layer] ?? $layerUserIds['official'];
+
+        return response()->json($this->buildLayerData($targetIds)['participants']);
+    }
+
+    public function participants(Request $request, string $program)
+    {
+        Program::clearPublicSlugCache();
+        $programModel = Program::resolveBySlugOrId($program);
+        abort_if(!$programModel, 404);
+
+        // Redirect permanen URL lama berbasis angka ID ke URL slug nama program
+        $canonicalSlug = $programModel->public_slug;
+        if (ctype_digit($program) && $program !== $canonicalSlug) {
+            return redirect()->route(
+                'public.program.participants',
+                array_merge(['program' => $canonicalSlug], $request->query()),
+                301
+            );
+        }
+
+        $query = Registration::with(['user.profile', 'user.address', 'user.verification'])
+            ->where('program_id', $programModel->id)
+            ->where(function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNotNull('final_id_number')
+                        ->where('final_id_number', '!=', '');
+                })->orWhere('status', 'passed');
+            })
+            ->whereHas('user.address', function ($q) use ($request) {
+                if ($request->filled('provinsi')) $q->where('provinsi', $request->provinsi);
+                if ($request->filled('kabupaten')) $q->where('kabupaten', $request->kabupaten);
+            });
+
+        $participants = $query->paginate(12)->withQueryString();
+
+        $provinces = $this->applyValidProvinceFilter(Address::query())
+            ->distinct()
+            ->orderBy('provinsi')
+            ->pluck('provinsi');
+
+        $regencies = $request->provinsi
+            ? Address::where('provinsi', $request->provinsi)->distinct()->pluck('kabupaten')
+            : [];
+
+        return view('public.participants', [
+            'program'      => $programModel,
+            'participants' => $participants,
+            'provinces'    => $provinces,
+            'regencies'    => $regencies,
+        ]);
+    }
+
+    public function mapDataAll(Request $request)
+    {
+        $layerUserIds = $this->getAllProgramLayerUserIds();
+
+        if ($request->boolean('layers')) {
+            return response()->json([
+                'pendaftar' => $this->buildLayerData($layerUserIds['pendaftar'])['participants'],
+                'official'  => $this->buildLayerData($layerUserIds['official'])['participants'],
+                'alumni'    => $this->buildLayerData($layerUserIds['alumni'])['participants'],
+                'counts'    => [
+                    'pendaftar' => Registration::count(),
+                    'official'  => Registration::where(function ($q) {
+                        $q->where(function ($sub) {
+                            $sub->whereNotNull('final_id_number')->where('final_id_number', '!=', '');
+                        })->orWhere('status', 'passed');
+                    })->count(),
+                    'alumni'    => $layerUserIds['alumni']->count(),
+                ],
+            ]);
+        }
+
+        $layer = $request->query('layer', 'official');
+        $targetIds = $layerUserIds[$layer] ?? $layerUserIds['official'];
+
+        return response()->json($this->buildLayerData($targetIds)['participants']);
     }
 }

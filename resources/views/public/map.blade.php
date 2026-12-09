@@ -8,7 +8,7 @@
             <div class="inline-block bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-widest mb-1.5">
                 Visualisasi Densitas Geografis
             </div>
-            <h2 class="text-2xl font-black text-slate-900 tracking-tight">Peta Persebaran Peserta Resmi</h2>
+            <h2 class="text-2xl font-black text-slate-900 tracking-tight">Peta Persebaran Official Peserta</h2>
             <p class="text-xs text-slate-400 mt-0.5">Klik provinsi mana saja untuk masuk dan melihat jumlah serta heatmap persebaran per kabupaten/kota.</p>
         </div>
         
@@ -32,10 +32,10 @@
     document.addEventListener('DOMContentLoaded', function() {
         window.initIhiSatelliteMap({
             mapId: 'map',
-            dataUrl: "{{ route('public.program.map.data', $programId) }}",
+            dataUrl: "{{ route('public.program.map.data', $programSlug ?? $programId) }}",
             legendContainerId: 'program-map-legend',
-            participantLabel: 'Peserta Resmi',
-            highThreshold: true
+            participantLabel: 'Official Peserta',
+            theme: 'emerald'
         });
     });
 </script>

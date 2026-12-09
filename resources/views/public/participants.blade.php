@@ -3,12 +3,18 @@
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
     
-    <div class="max-w-3xl space-y-2">
-        <div class="inline-block bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-md uppercase tracking-wider">
-            Direktori Publik Terverifikasi
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="max-w-3xl space-y-2">
+            <div class="inline-block bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-md uppercase tracking-wider">
+                Direktori Publik Terverifikasi
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Daftar Official Peserta</h1>
+            <p class="text-sm sm:text-base text-slate-500">Mencakup seluruh profil Official Peserta yang diterima dalam program <strong class="text-emerald-600 font-bold">{{ $program->name }}</strong>.</p>
         </div>
-        <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Daftar Peserta Resmi</h1>
-        <p class="text-sm sm:text-base text-slate-500">Mencakup seluruh profil anggota aktif dalam program <strong class="text-emerald-600 font-bold">{{ $program->name }}</strong>.</p>
+        <a href="{{ route('public.program.stats', ['program' => $program->public_slug, 'layer' => 'official']) }}"
+           class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-bold rounded-xl transition-all shrink-0 self-start sm:self-end">
+            Lihat Statistik &amp; Peta &rarr;
+        </a>
     </div>
 
     <div class="bg-white p-4 rounded-2xl border-2 border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">

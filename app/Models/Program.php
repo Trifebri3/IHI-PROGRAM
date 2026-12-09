@@ -45,8 +45,96 @@ class Program extends Model
     {
         parent::boot();
         static::creating(function ($program) {
-            $program->slug = Str::slug($program->name) . '-' . Str::random(5);
+            if (empty($program->slug)) {
+                $program->slug = Str::slug($program->name) . '-' . Str::random(5);
+            }
         });
+    }
+
+    /**
+     * Cache ringan per-request untuk mencegah N+1 saat membangun slug publik yang bersih.
+     */
+    protected static ?array $publicSlugCache = null;
+
+    public static function clearPublicSlugCache(): void
+    {
+        static::$publicSlugCache = null;
+    }
+
+    /**
+     * Slug publik yang rapi berbasis nama program (tanpa ID angka / kode acak jika unik).
+     */
+    public function getPublicSlugAttribute(): string
+    {
+        if (static::$publicSlugCache === null) {
+            $all = static::query()->select(['id', 'name', 'slug'])->orderBy('id')->get();
+            $counts = [];
+            foreach ($all as $item) {
+                $base = Str::slug((string) $item->name);
+                if ($base !== '') {
+                    $counts[$base] = ($counts[$base] ?? 0) + 1;
+                }
+            }
+
+            $map = [];
+            foreach ($all as $item) {
+                $base = Str::slug((string) $item->name);
+                if ($base !== '' && ($counts[$base] ?? 0) === 1) {
+                    $map[$item->id] = $base;
+                } elseif (!empty($item->slug)) {
+                    $map[$item->id] = (string) $item->slug;
+                } else {
+                    $map[$item->id] = ($base !== '' ? $base . '-' : 'program-') . $item->id;
+                }
+            }
+            static::$publicSlugCache = $map;
+        }
+
+        if (isset(static::$publicSlugCache[$this->id])) {
+            return static::$publicSlugCache[$this->id];
+        }
+
+        $base = Str::slug((string) $this->name);
+        return $base !== '' ? $base : (string) ($this->slug ?: $this->id);
+    }
+
+    /**
+     * Cari program berdasarkan slug bersih nama program, kolom slug DB, atau fallback ID lama.
+     */
+    public static function resolveBySlugOrId(string $identifier): ?self
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
+
+        // 1. Cocokkan langsung ke kolom slug DB
+        $bySlug = static::where('slug', $identifier)->first();
+        if ($bySlug) {
+            return $bySlug;
+        }
+
+        // 2. Cocokkan ke slug bersih dari nama program (contoh: civic-education-batch-ii)
+        $normalized = Str::slug($identifier);
+        if ($normalized !== '') {
+            $matchedId = static::query()
+                ->select(['id', 'name'])
+                ->orderBy('id')
+                ->get()
+                ->first(fn ($item) => Str::slug((string) $item->name) === $normalized)
+                ?->id;
+
+            if ($matchedId) {
+                return static::find($matchedId);
+            }
+        }
+
+        // 3. Fallback link lama berbasis angka ID
+        if (ctype_digit($identifier)) {
+            return static::find((int) $identifier);
+        }
+
+        return null;
     }
 
     // Relasi ke Admin Program yang mengelola program ini

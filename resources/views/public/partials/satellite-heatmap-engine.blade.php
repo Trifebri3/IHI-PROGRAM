@@ -58,8 +58,31 @@
     const PROVINCES_GEOJSON_URL = 'https://cdn.jsdelivr.net/gh/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces@main/GeoJSON/indonesia-38-provinces.geojson';
     const REGENCIES_GEOJSON_URL = 'https://cdn.jsdelivr.net/gh/dmxsan/indonesia-admin-boundaries@main/processed-data/simplified/03-districts/indonesia_districts.geojson';
 
+    let provinceGeoJsonCache = null;
+    let provinceGeoJsonPromise = null;
     let regencyGeoJsonCache = null;
     let regencyGeoJsonPromise = null;
+
+    const THEME_PALETTES = {
+        emerald: {
+            swatches: ['#a7f3d0', '#34d399', '#059669', '#047857'],
+            textClass: 'text-emerald-600',
+            ctaClass: 'text-emerald-700',
+            accentHex: '#6ee7b7',
+        },
+        sky: {
+            swatches: ['#bae6fd', '#38bdf8', '#0284c7', '#0369a1'],
+            textClass: 'text-sky-600',
+            ctaClass: 'text-sky-700',
+            accentHex: '#7dd3fc',
+        },
+        amber: {
+            swatches: ['#fde68a', '#fbbf24', '#d97706', '#b45309'],
+            textClass: 'text-amber-600',
+            ctaClass: 'text-amber-700',
+            accentHex: '#fcd34d',
+        },
+    };
 
     function escapeHtml(str) {
         return String(str || '')
@@ -132,20 +155,14 @@
         return 'Kab. ' + trimmed;
     }
 
-    function getProvinceColor(d, highThreshold) {
-        if (highThreshold) {
-            return d > 100 ? '#047857' :
-                   d > 50  ? '#059669' :
-                   d > 20  ? '#10b981' :
-                   d > 5   ? '#34d399' :
-                   d > 0   ? '#a7f3d0' :
-                             '#f8fafc';
-        }
-        return d > 50  ? '#047857' :
-               d > 20  ? '#059669' :
-               d > 10  ? '#34d399' :
-               d > 0   ? '#a7f3d0' :
-                         '#f8fafc';
+    function getProvinceColor(count, maxCount, themeKey) {
+        if (!count || count <= 0) return '#f8fafc';
+        const palette = (THEME_PALETTES[themeKey] || THEME_PALETTES.emerald).swatches;
+        const ratio = count / Math.max(1, maxCount);
+        if (ratio > 0.75) return palette[3];
+        if (ratio > 0.45) return palette[2];
+        if (ratio > 0.18) return palette[1];
+        return palette[0];
     }
 
     function getHeatColor(count, maxCount) {
@@ -209,7 +226,6 @@
                     sumLat += lat;
                     sumLng += lng;
                 }
-                // Kombinasi titik tengah bounding box & rata-rata vertex agar selalu akurat di daratan utama
                 const avgLat = sumLat / bestRing.length;
                 const avgLng = sumLng / bestRing.length;
                 const boxLat = (minLat + maxLat) / 2;
@@ -222,10 +238,28 @@
         return fallbackBounds.getCenter();
     }
 
-    function fetchRegencyGeoJson() {
-        if (regencyGeoJsonCache) {
-            return Promise.resolve(regencyGeoJsonCache);
+    function fetchProvinceGeoJson() {
+        if (provinceGeoJsonCache) return Promise.resolve(provinceGeoJsonCache);
+        if (!provinceGeoJsonPromise) {
+            provinceGeoJsonPromise = fetch(PROVINCES_GEOJSON_URL)
+                .then(function (res) {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
+                .then(function (data) {
+                    provinceGeoJsonCache = data;
+                    return data;
+                })
+                .catch(function (err) {
+                    provinceGeoJsonPromise = null;
+                    throw err;
+                });
         }
+        return provinceGeoJsonPromise;
+    }
+
+    function fetchRegencyGeoJson() {
+        if (regencyGeoJsonCache) return Promise.resolve(regencyGeoJsonCache);
         if (!regencyGeoJsonPromise) {
             regencyGeoJsonPromise = fetch(REGENCIES_GEOJSON_URL)
                 .then(function (res) {
@@ -246,10 +280,10 @@
 
     window.initIhiSatelliteMap = function (config) {
         const mapId = config.mapId || 'map';
-        const participantLabel = config.participantLabel || 'Peserta';
-        const highThreshold = config.highThreshold !== false;
         const legendEl = config.legendContainerId ? document.getElementById(config.legendContainerId) : null;
-        const defaultLegendHtml = legendEl ? legendEl.innerHTML : '';
+
+        let currentParticipantLabel = config.participantLabel || 'Peserta';
+        let currentTheme = config.theme || 'emerald';
 
         const map = L.map(mapId, {
             scrollWheelZoom: false,
@@ -267,9 +301,10 @@
             opacity: 0.85,
         }).addTo(map);
 
-        const dataProvinsi = {};
-        const dataKabupaten = {};
-        const provinceLayerIndex = {};
+        let dataProvinsi = {};
+        let dataKabupaten = {};
+        let maxProvinceCount = 1;
+        let provinceLayerIndex = {};
 
         let geojsonLayer = null;
         let regencyLayer = null;
@@ -277,16 +312,25 @@
         let badgeLayer = null;
         let isDrilledDown = false;
         let activeDrillToken = 0;
+        let currentDrilledRawName = null;
+        let currentDrilledCleanName = null;
         let backButtonInstance = null;
         let infoPanelInstance = null;
 
         function ingestParticipants(list) {
+            dataProvinsi = {};
+            dataKabupaten = {};
+            maxProvinceCount = 1;
+
             (list || []).forEach(function (p) {
                 if (!p || !p.provinsi) return;
                 const provClean = cleanProvinceName(p.provinsi);
-                if (!provClean) return;
+                if (!provClean || provClean === '-' || provClean === 'N/A') return;
 
                 dataProvinsi[provClean] = (dataProvinsi[provClean] || 0) + 1;
+                if (dataProvinsi[provClean] > maxProvinceCount) {
+                    maxProvinceCount = dataProvinsi[provClean];
+                }
 
                 if (p.kabupaten) {
                     const kabNorm = normalizeKabupaten(p.kabupaten);
@@ -306,7 +350,6 @@
             const countsByFeatureIndex = new Array(features.length).fill(0);
             const matchedDbKeys = {};
 
-            // Kumpulkan daftar base name per tipe (KAB vs KOTA) agar tidak tertukar (contoh: Kab. Bandung vs Kota Bandung)
             const featureNorms = features.map(function (f) {
                 const rawKab = f.properties.WADMKK || f.properties.regency_na || f.properties.NAME_2 || '';
                 return normalizeKabupaten(rawKab);
@@ -321,13 +364,11 @@
                 if (!fNorm.base) return;
                 let total = 0;
 
-                // 1. Exact match (KAB:BANTUL atau KOTA:BANDUNG)
                 if (provBucket[fNorm.key]) {
                     total += provBucket[fNorm.key];
                     matchedDbKeys[fNorm.key] = true;
                 }
 
-                // 2. Prefix match untuk nama terpotong di dataalamat (contoh: KAB:OGANKOMERINGULUTIMU -> KAB:OGANKOMERINGULUTIMUR)
                 const prefixType = fNorm.isKota ? 'KOTA:' : 'KAB:';
                 dbKeys.forEach(function (dbKey) {
                     if (matchedDbKeys[dbKey]) return;
@@ -339,7 +380,6 @@
                     }
                 });
 
-                // 3. Fallback jika input manual tanpa kata "Kota" sedangkan di provinsi tsb hanya ada Kota (tidak ada Kab dengan nama sama)
                 const altKey = (fNorm.isKota ? 'KAB:' : 'KOTA:') + fNorm.base;
                 if (!existingKeysSet[altKey] && provBucket[altKey] && !matchedDbKeys[altKey]) {
                     total += provBucket[altKey];
@@ -352,20 +392,28 @@
             return countsByFeatureIndex;
         }
 
-        function setHeatmapLegend(active) {
+        function updateLegend(heatmapMode) {
             if (!legendEl) return;
-            if (!active) {
-                legendEl.innerHTML = defaultLegendHtml;
+            if (heatmapMode) {
+                legendEl.innerHTML = `
+                    <span class="font-sans font-bold text-slate-400">Heatmap Kab/Kota:</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-800/40 border border-slate-300 inline-block rounded-xs"></span><span class="font-sans text-slate-500">0</span></span>
+                    <span class="w-3 h-3 bg-[#22c55e] inline-block rounded-xs" title="Rendah"></span>
+                    <span class="w-3 h-3 bg-[#eab308] inline-block rounded-xs" title="Sedang"></span>
+                    <span class="w-3 h-3 bg-[#f97316] inline-block rounded-xs" title="Tinggi"></span>
+                    <span class="w-3 h-3 bg-[#ef4444] inline-block rounded-xs" title="Padat"></span>
+                    <span class="font-sans font-bold text-rose-600">Padat</span>
+                `;
                 return;
             }
+            const sw = (THEME_PALETTES[currentTheme] || THEME_PALETTES.emerald).swatches;
             legendEl.innerHTML = `
-                <span class="font-sans font-bold text-slate-400">Heatmap Kab/Kota:</span>
-                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 bg-slate-800/40 border border-slate-300 inline-block rounded-xs"></span><span class="font-sans text-slate-500">0</span></span>
-                <span class="w-3 h-3 bg-[#22c55e] inline-block rounded-xs" title="Rendah"></span>
-                <span class="w-3 h-3 bg-[#eab308] inline-block rounded-xs" title="Sedang"></span>
-                <span class="w-3 h-3 bg-[#f97316] inline-block rounded-xs" title="Tinggi"></span>
-                <span class="w-3 h-3 bg-[#ef4444] inline-block rounded-xs" title="Padat"></span>
-                <span class="font-sans font-bold text-rose-600">Padat</span>
+                <span class="font-sans font-bold text-slate-400">Sedikit</span>
+                <span class="w-3 h-3 inline-block rounded-xs" style="background:${sw[0]};"></span>
+                <span class="w-3 h-3 inline-block rounded-xs" style="background:${sw[1]};"></span>
+                <span class="w-3 h-3 inline-block rounded-xs" style="background:${sw[2]};"></span>
+                <span class="w-3 h-3 inline-block rounded-xs" style="background:${sw[3]};"></span>
+                <span class="font-sans font-bold text-slate-500">Banyak</span>
             `;
         }
 
@@ -426,6 +474,7 @@
 
         function createProvinceSummaryControl(displayProvinceName, totalProvinceCount, items, maxCount) {
             const activeCount = items.filter(function (i) { return i.count > 0; }).length;
+            const palette = THEME_PALETTES[currentTheme] || THEME_PALETTES.emerald;
 
             const PanelControl = L.Control.extend({
                 options: { position: 'bottomleft' },
@@ -438,7 +487,7 @@
                     container.style.borderRadius = '14px';
                     container.style.border = '1px solid rgba(255, 255, 255, 0.16)';
                     container.style.boxShadow = '0 10px 28px rgba(0, 0, 0, 0.45)';
-                    container.style.width = '248px';
+                    container.style.width = '252px';
                     container.style.maxWidth = 'calc(100vw - 64px)';
                     container.style.overflow = 'hidden';
                     container.style.fontFamily = 'ui-sans-serif, system-ui, -apple-system, sans-serif';
@@ -454,10 +503,10 @@
 
                     header.innerHTML = `
                         <div style="min-width:0;">
-                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#6ee7b7;">Heatmap Kabupaten/Kota</div>
+                            <div style="font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:${palette.accentHex};">Heatmap &bull; ${escapeHtml(currentParticipantLabel)}</div>
                             <div style="font-size:12px; font-weight:800; color:#ffffff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(displayProvinceName)}</div>
                             <div style="font-size:10px; color:#cbd5e1; margin-top:2px;">
-                                <strong style="color:#ffffff;">${totalProvinceCount}</strong> ${escapeHtml(participantLabel)} &bull; ${activeCount}/${items.length} wilayah aktif
+                                <strong style="color:#ffffff;">${totalProvinceCount}</strong> ${escapeHtml(currentParticipantLabel)} &bull; ${activeCount}/${items.length} wilayah aktif
                             </div>
                         </div>
                         <button type="button" data-toggle-panel style="background:rgba(255,255,255,0.12); color:#e2e8f0; border:none; border-radius:6px; width:24px; height:24px; font-size:11px; font-weight:700; cursor:pointer; flex-shrink:0;">&#9662;</button>
@@ -529,12 +578,14 @@
             return new PanelControl();
         }
 
-        function drillDownToProvince(rawProvinceName, bounds) {
+        function drillDownToProvince(rawProvinceName, bounds, skipZoom) {
             const cleanedProvName = cleanProvinceName(rawProvinceName);
             const currentToken = ++activeDrillToken;
             isDrilledDown = true;
+            currentDrilledRawName = rawProvinceName;
+            currentDrilledCleanName = cleanedProvName;
 
-            if (bounds && bounds.isValid()) {
+            if (!skipZoom && bounds && bounds.isValid()) {
                 map.fitBounds(bounds, { padding: [24, 24], maxZoom: 10 });
             }
 
@@ -543,25 +594,26 @@
                 map.addControl(backButtonInstance);
             }
 
-            setHeatmapLegend(true);
+            updateLegend(true);
 
-            const loadingPopup = L.popup({ closeButton: false, autoClose: false })
-                .setLatLng(bounds && bounds.isValid() ? bounds.getCenter() : map.getCenter())
-                .setContent('<div class="text-xs text-slate-700 font-bold px-2 py-1 flex items-center gap-2"><span class="animate-spin inline-block">⏳</span> Memuat heatmap kabupaten/kota...</div>')
-                .openOn(map);
+            const loadingPopup = regencyGeoJsonCache
+                ? null
+                : L.popup({ closeButton: false, autoClose: false })
+                    .setLatLng(bounds && bounds.isValid() ? bounds.getCenter() : map.getCenter())
+                    .setContent('<div class="text-xs text-slate-700 font-bold px-2 py-1 flex items-center gap-2"><span class="animate-spin inline-block">⏳</span> Memuat heatmap kabupaten/kota...</div>')
+                    .openOn(map);
 
             fetchRegencyGeoJson()
                 .then(function (regencyGeoJson) {
+                    if (loadingPopup) map.closePopup(loadingPopup);
                     if (!isDrilledDown || currentToken !== activeDrillToken) {
-                        map.closePopup(loadingPopup);
                         return;
                     }
-                    map.closePopup(loadingPopup);
-                    renderRegenciesOfProvince(rawProvinceName, cleanedProvName, regencyGeoJson);
+                    renderRegenciesOfProvince(rawProvinceName, cleanedProvName, regencyGeoJson, skipZoom);
                 })
                 .catch(function (err) {
                     console.error('Gagal memuat peta kabupaten:', err);
-                    map.closePopup(loadingPopup);
+                    if (loadingPopup) map.closePopup(loadingPopup);
                     if (isDrilledDown && currentToken === activeDrillToken) {
                         L.popup()
                             .setLatLng(map.getCenter())
@@ -571,7 +623,7 @@
                 });
         }
 
-        function renderRegenciesOfProvince(rawProvinceName, cleanedProvName, regencyGeoJson) {
+        function renderRegenciesOfProvince(rawProvinceName, cleanedProvName, regencyGeoJson, preserveView) {
             clearDrillDownLayers();
             if (geojsonLayer) {
                 map.removeLayer(geojsonLayer);
@@ -600,7 +652,6 @@
             const summaryItems = [];
             badgeLayer = L.layerGroup();
 
-            // Inject computed index so style & onEachFeature read exact resolved count
             const enrichedFeatures = filteredFeatures.map(function (f, idx) {
                 return {
                     type: f.type,
@@ -636,9 +687,9 @@
                                 <b class="text-xs text-slate-900 block border-b border-slate-100 pb-1 mb-1.5 uppercase tracking-wide">${escapeHtml(displayName)}</b>
                                 <div class="flex items-center justify-center gap-1.5">
                                     <span style="width:9px; height:9px; border-radius:9999px; background:${heatColor}; display:inline-block;"></span>
-                                    <span class="text-xs font-extrabold text-slate-900">${count} ${escapeHtml(participantLabel)}</span>
+                                    <span class="text-xs font-extrabold text-slate-900">${count} ${escapeHtml(currentParticipantLabel)}</span>
                                 </div>
-                                ${count > 0 ? `<div class="text-[10px] text-slate-500 mt-0.5">${pct}% dari total provinsi</div>` : '<div class="text-[10px] text-slate-400 mt-0.5">Belum ada peserta</div>'}
+                                ${count > 0 ? `<div class="text-[10px] text-slate-500 mt-0.5">${pct}% dari total provinsi</div>` : '<div class="text-[10px] text-slate-400 mt-0.5">Belum ada data</div>'}
                             </div>
                         `;
 
@@ -674,10 +725,9 @@
                             const intensity = Math.max(0.32, count / maxCount);
                             heatPoints.push([anchor.lat, anchor.lng, intensity]);
 
-                            // Tambahkan badge angka jumlah peserta langsung di atas wilayah kabupaten/kota
                             const badgeIcon = L.divIcon({
                                 className: '',
-                                html: `<div class="ihi-kab-badge" style="background:${heatColor};" title="${escapeHtml(displayName)}: ${count} ${escapeHtml(participantLabel)}">${count}</div>`,
+                                html: `<div class="ihi-kab-badge" style="background:${heatColor};" title="${escapeHtml(displayName)}: ${count} ${escapeHtml(currentParticipantLabel)}">${count}</div>`,
                                 iconSize: [28, 24],
                                 iconAnchor: [14, 12],
                             });
@@ -695,12 +745,10 @@
                 }
             ).addTo(map);
 
-            // Fit bounds ke seluruh kabupaten/kota provinsi yang dipilih
-            if (regencyLayer.getBounds().isValid()) {
+            if (!preserveView && regencyLayer.getBounds().isValid()) {
                 map.fitBounds(regencyLayer.getBounds(), { padding: [26, 26], maxZoom: 10 });
             }
 
-            // Render thermal glow heatmap layer di atas satelit
             if (typeof L.heatLayer === 'function' && heatPoints.length > 0) {
                 heatLayer = L.heatLayer(heatPoints, {
                     radius: 36,
@@ -719,7 +767,6 @@
 
             badgeLayer.addTo(map);
 
-            // Urutkan breakdown dari peserta terbanyak ke paling sedikit
             summaryItems.sort(function (a, b) {
                 if (b.count !== a.count) return b.count - a.count;
                 return a.displayName.localeCompare(b.displayName);
@@ -732,8 +779,10 @@
         function resetToNationalMap() {
             activeDrillToken++;
             isDrilledDown = false;
+            currentDrilledRawName = null;
+            currentDrilledCleanName = null;
             clearDrillDownLayers();
-            setHeatmapLegend(false);
+            updateLegend(false);
 
             if (geojsonLayer) {
                 geojsonLayer.addTo(map);
@@ -760,11 +809,11 @@
             const count = dataProvinsi[cleanedName] || 0;
 
             return {
-                fillColor: getProvinceColor(count, highThreshold),
+                fillColor: getProvinceColor(count, maxProvinceCount, currentTheme),
                 weight: 1.5,
                 opacity: 0.9,
                 color: '#ffffff',
-                fillOpacity: count > 0 ? 0.58 : 0.08,
+                fillOpacity: count > 0 ? 0.62 : 0.08,
             };
         }
 
@@ -779,49 +828,59 @@
                 'Tidak Diketahui';
             const cleanedName = cleanProvinceName(rawName);
             const count = dataProvinsi[cleanedName] || 0;
+            const palette = THEME_PALETTES[currentTheme] || THEME_PALETTES.emerald;
 
             provinceLayerIndex[cleanedName] = { rawName: rawName, layer: layer };
 
             layer.bindPopup(`
                 <div class="font-sans p-1 text-center">
                     <b class="text-xs text-slate-900 block border-b border-slate-100 pb-1 mb-1 uppercase tracking-wide">${escapeHtml(rawName)}</b>
-                    <span class="text-[11px] text-slate-600 block">Total: <strong class="text-emerald-600">${count} ${escapeHtml(participantLabel)}</strong></span>
-                    <span class="text-[10px] text-emerald-700 font-semibold block mt-1">Klik untuk heatmap kab/kota &rarr;</span>
+                    <span class="text-[11px] text-slate-600 block">Total: <strong class="${palette.textClass}">${count} ${escapeHtml(currentParticipantLabel)}</strong></span>
+                    <span class="text-[10px] ${palette.ctaClass} font-semibold block mt-1">Klik untuk heatmap kab/kota &rarr;</span>
                 </div>
             `, { closeButton: false });
 
             layer.on({
                 mouseover: function (e) {
-                    e.target.setStyle({ weight: 2.2, color: '#fef08a', fillOpacity: 0.82 });
+                    e.target.setStyle({ weight: 2.2, color: '#fef08a', fillOpacity: 0.84 });
                     e.target.openPopup();
                 },
                 mouseout: function (e) {
-                    geojsonLayer.resetStyle(e.target);
+                    if (geojsonLayer) geojsonLayer.resetStyle(e.target);
                     e.target.closePopup();
                 },
                 click: function (e) {
                     if (!isDrilledDown) {
-                        drillDownToProvince(rawName, e.target.getBounds());
+                        drillDownToProvince(rawName, e.target.getBounds(), false);
                     }
                 },
             });
         }
 
-        const dataPromise = config.inlineData
+        function rebuildProvinceLayer() {
+            if (!provinceGeoJsonCache) return;
+            if (geojsonLayer && map.hasLayer(geojsonLayer)) {
+                map.removeLayer(geojsonLayer);
+            }
+            provinceLayerIndex = {};
+            geojsonLayer = L.geoJson(provinceGeoJsonCache, {
+                style: styleProvinceFeature,
+                onEachFeature: onEachProvinceFeature,
+            });
+            if (!isDrilledDown) {
+                geojsonLayer.addTo(map);
+                updateLegend(false);
+            }
+        }
+
+        const dataPromise = config.inlineData !== undefined
             ? Promise.resolve(config.inlineData)
             : fetch(config.dataUrl).then(function (r) { return r.json(); });
 
-        dataPromise
-            .then(function (data) {
-                ingestParticipants(data);
-                return fetch(PROVINCES_GEOJSON_URL);
-            })
-            .then(function (r) { return r.json(); })
-            .then(function (geojsonData) {
-                geojsonLayer = L.geoJson(geojsonData, {
-                    style: styleProvinceFeature,
-                    onEachFeature: onEachProvinceFeature,
-                }).addTo(map);
+        Promise.all([dataPromise, fetchProvinceGeoJson()])
+            .then(function (results) {
+                ingestParticipants(results[0]);
+                rebuildProvinceLayer();
             })
             .catch(function (err) {
                 console.error('Gagal memproses visualisasi peta:', err);
@@ -837,13 +896,30 @@
         return {
             map: map,
             resetToNationalMap: resetToNationalMap,
+            setData: function (newParticipants, options) {
+                options = options || {};
+                if (options.participantLabel) currentParticipantLabel = options.participantLabel;
+                if (options.theme) currentTheme = options.theme;
+
+                ingestParticipants(newParticipants);
+                rebuildProvinceLayer();
+
+                if (isDrilledDown && currentDrilledRawName && currentDrilledCleanName) {
+                    updateLegend(true);
+                    if (regencyGeoJsonCache) {
+                        renderRegenciesOfProvince(currentDrilledRawName, currentDrilledCleanName, regencyGeoJsonCache, true);
+                    } else {
+                        drillDownToProvince(currentDrilledRawName, null, true);
+                    }
+                }
+            },
             drillDownByName: function (provinceName) {
                 const cleaned = cleanProvinceName(provinceName);
                 const entry = provinceLayerIndex[cleaned];
                 if (entry) {
-                    drillDownToProvince(entry.rawName, entry.layer.getBounds());
+                    drillDownToProvince(entry.rawName, entry.layer.getBounds(), false);
                 } else {
-                    drillDownToProvince(provinceName, null);
+                    drillDownToProvince(provinceName, null, false);
                 }
             },
         };

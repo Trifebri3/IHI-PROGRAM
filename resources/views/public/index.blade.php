@@ -15,24 +15,38 @@
         </p>
     </div>
 
-    <!-- PETA PERSEBARAN TOTAL INTERAKTIF -->
+    <!-- PETA PERSEBARAN TOTAL INTERAKTIF (3 LAYER) -->
     <div class="bg-white p-4 rounded-3xl border-2 border-slate-100 shadow-xs mb-12 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
             <div>
                 <div class="inline-block bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-widest mb-1.5">
-                    Konsolidasi Geografis Nasional
+                    Konsolidasi Geografis Nasional &bull; 3 Layer Data
                 </div>
                 <h3 class="text-xl font-black text-slate-950 tracking-tight">Peta Persebaran Kumulatif Seluruh Program</h3>
-                <p class="text-xs text-slate-400 mt-0.5">Klik provinsi mana saja untuk masuk dan melihat jumlah serta heatmap persebaran per kabupaten/kota.</p>
+                <p class="text-xs text-slate-400 mt-0.5">Pilih layer <strong class="text-slate-600">Pendaftar</strong>, <strong class="text-emerald-700">Official Peserta</strong>, atau <strong class="text-amber-700">Alumni</strong>, lalu klik provinsi untuk heatmap per kabupaten/kota.</p>
             </div>
-            
-            <div id="total-map-legend" class="flex items-center gap-1.5 bg-white p-2 rounded-xl text-[9px] font-mono text-slate-600 border border-slate-100 self-start sm:self-center">
-                <span class="font-sans font-bold text-slate-400">Sedikit</span>
-                <span class="w-3 h-3 bg-[#a7f3d0] inline-block rounded-xs"></span>
-                <span class="w-3 h-3 bg-[#34d399] inline-block rounded-xs"></span>
-                <span class="w-3 h-3 bg-[#059669] inline-block rounded-xs"></span>
-                <span class="w-3 h-3 bg-[#047857] inline-block rounded-xs"></span>
-                <span class="font-sans font-bold text-slate-500">Banyak</span>
+
+            <div class="flex flex-wrap items-center gap-2.5 self-start lg:self-center">
+                <div class="inline-flex items-center bg-white p-1 rounded-xl border border-slate-200 shadow-2xs gap-1" id="allMapLayerTabs">
+                    <button type="button" data-all-layer="pendaftar" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-slate-600 hover:bg-slate-50">
+                        Pendaftar <span data-all-count="pendaftar" class="ml-1 font-mono text-[10px] opacity-80">...</span>
+                    </button>
+                    <button type="button" data-all-layer="official" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer bg-emerald-600 text-white shadow-xs">
+                        Official Peserta <span data-all-count="official" class="ml-1 font-mono text-[10px] opacity-90">...</span>
+                    </button>
+                    <button type="button" data-all-layer="alumni" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-slate-600 hover:bg-slate-50">
+                        Alumni <span data-all-count="alumni" class="ml-1 font-mono text-[10px] opacity-80">...</span>
+                    </button>
+                </div>
+
+                <div id="total-map-legend" class="flex items-center gap-1.5 bg-white p-2 rounded-xl text-[9px] font-mono text-slate-600 border border-slate-100">
+                    <span class="font-sans font-bold text-slate-400">Sedikit</span>
+                    <span class="w-3 h-3 bg-[#a7f3d0] inline-block rounded-xs"></span>
+                    <span class="w-3 h-3 bg-[#34d399] inline-block rounded-xs"></span>
+                    <span class="w-3 h-3 bg-[#059669] inline-block rounded-xs"></span>
+                    <span class="w-3 h-3 bg-[#047857] inline-block rounded-xs"></span>
+                    <span class="font-sans font-bold text-slate-500">Banyak</span>
+                </div>
             </div>
         </div>
 
@@ -44,12 +58,57 @@
     @include('public.partials.satellite-heatmap-engine')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            window.initIhiSatelliteMap({
+            const LAYER_META = {
+                pendaftar: { label: 'Pendaftar', theme: 'sky', activeClass: 'bg-sky-600 text-white shadow-xs' },
+                official:  { label: 'Official Peserta', theme: 'emerald', activeClass: 'bg-emerald-600 text-white shadow-xs' },
+                alumni:    { label: 'Alumni', theme: 'amber', activeClass: 'bg-amber-600 text-white shadow-xs' }
+            };
+
+            let allLayerData = null;
+            const totalMapController = window.initIhiSatelliteMap({
                 mapId: 'total-map',
-                dataUrl: "{{ route('public.program.map.data.all') }}",
+                inlineData: [],
                 legendContainerId: 'total-map-legend',
-                participantLabel: 'Peserta Aktif',
-                highThreshold: true
+                participantLabel: 'Official Peserta',
+                theme: 'emerald'
+            });
+
+            function switchAllMapLayer(key) {
+                const meta = LAYER_META[key] || LAYER_META.official;
+                document.querySelectorAll('[data-all-layer]').forEach(function(btn) {
+                    const k = btn.getAttribute('data-all-layer');
+                    const active = k === key;
+                    btn.className = 'px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ' +
+                        (active ? meta.activeClass : 'text-slate-600 hover:bg-slate-50');
+                });
+                if (allLayerData && totalMapController) {
+                    totalMapController.setData(allLayerData[key] || [], {
+                        participantLabel: meta.label,
+                        theme: meta.theme
+                    });
+                }
+            }
+
+            fetch("{{ route('public.program.map.data.all', ['layers' => 1]) }}")
+                .then(function(res) { return res.json(); })
+                .then(function(payload) {
+                    allLayerData = payload;
+                    if (payload.counts) {
+                        ['pendaftar', 'official', 'alumni'].forEach(function(k) {
+                            const el = document.querySelector('[data-all-count="' + k + '"]');
+                            if (el) el.textContent = Number(payload.counts[k] || 0).toLocaleString('id-ID');
+                        });
+                    }
+                    switchAllMapLayer('official');
+                })
+                .catch(function(err) {
+                    console.error('Gagal memuat data 3 layer peta kumulatif:', err);
+                });
+
+            document.querySelectorAll('[data-all-layer]').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    switchAllMapLayer(this.getAttribute('data-all-layer'));
+                });
             });
         });
     </script>
@@ -94,20 +153,20 @@
 
                     <div class="space-y-2.5 pt-4 border-t border-slate-100">
                         
-                        <a href="{{ route('public.program.stats', $prog->id) }}"
+                        <a href="{{ route('public.program.stats', $prog->public_slug) }}"
                            class="flex items-center justify-center gap-2 w-full text-center py-3 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white text-xs font-bold rounded-xl transition-all">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
                             </svg>
-                            <span>Statistik & Persebaran</span>
+                            <span>Statistik &amp; Persebaran</span>
                         </a>
 
-                        <a href="{{ route('public.program.participants', $prog->id) }}"
+                        <a href="{{ route('public.program.participants', $prog->public_slug) }}"
                            class="flex items-center justify-center gap-2 w-full text-center py-3 bg-white border border-slate-200 text-slate-700 hover:border-emerald-600 hover:text-emerald-600 text-xs font-bold rounded-xl transition-all">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                             </svg>
-                            <span>Peserta Resmi Program</span>
+                            <span>Official Peserta</span>
                         </a>
                         
                     </div>
