@@ -20,6 +20,16 @@
         </div>
     @endif
 
+    @if($errors->any())
+        <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold shadow-3xs">
+            <ul class="list-disc list-inside space-y-1">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- TABEL DATA MASTER -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-3xs overflow-hidden">
         <div class="overflow-x-auto">

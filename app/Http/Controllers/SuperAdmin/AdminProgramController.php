@@ -14,7 +14,10 @@ class AdminProgramController extends Controller
     public function index()
     {
         $programs = Program::with('managers')->latest()->get();
-        $adminPrograms = User::role('Admin Program')->get();
+        $adminPrograms = User::role('Admin Program')
+            ->whereRaw('LOWER(email) LIKE ?', ['%' . User::OFFICIAL_ADMIN_DOMAIN])
+            ->orderBy('name')
+            ->get();
         return view('superadmin.programs.index', compact('programs', 'adminPrograms'));
     }
 
@@ -53,7 +56,16 @@ class AdminProgramController extends Controller
         'status' => 'required|in:draft,published',
         'logo' => 'nullable|image|max:2048',
         'banner' => 'nullable|image|max:2048',
-        'selected_admin_id' => 'required|exists:users,id',
+        'selected_admin_id' => [
+            'required',
+            'exists:users,id',
+            function ($attribute, $value, $fail) {
+                $selectedAdmin = User::find($value);
+                if (!$selectedAdmin || !$selectedAdmin->hasRole('Admin Program') || !User::isOfficialAdminEmail($selectedAdmin->email)) {
+                    $fail('Admin Pelaksana (PJ) wajib akun Admin Program berdomain resmi @instituthijauindonesia.or.id.');
+                }
+            },
+        ],
         'is_pinned' => 'nullable|in:0,1',
     ]);
 
@@ -119,7 +131,16 @@ class AdminProgramController extends Controller
             'status' => 'required|in:draft,published',
             'logo' => 'nullable|image|max:2048',
             'banner' => 'nullable|image|max:2048',
-            'selected_admin_id' => 'required|exists:users,id',
+            'selected_admin_id' => [
+            'required',
+            'exists:users,id',
+            function ($attribute, $value, $fail) {
+                $selectedAdmin = User::find($value);
+                if (!$selectedAdmin || !$selectedAdmin->hasRole('Admin Program') || !User::isOfficialAdminEmail($selectedAdmin->email)) {
+                    $fail('Admin Pelaksana (PJ) wajib akun Admin Program berdomain resmi @instituthijauindonesia.or.id.');
+                }
+            },
+        ],
             'is_pinned' => 'nullable|in:0,1',
         ]);
     }

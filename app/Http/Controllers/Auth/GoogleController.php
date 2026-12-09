@@ -82,8 +82,9 @@ class GoogleController extends Controller
 
             $email = strtolower(trim((string) $googleUser->getEmail()));
             $googleId = (string) $googleUser->getId();
-            $googleName = trim((string) $googleUser->getName());
+            $googleName = Str::limit(trim((string) $googleUser->getName()), 250, '');
             $googleAvatar = $googleUser->getAvatar();
+            $safeInlineAvatar = (!empty($googleAvatar) && strlen($googleAvatar) <= 255) ? $googleAvatar : null;
 
             if (empty($email)) {
                 return $this->failedRedirect($intended, $lmsUrl, $alumniUrl, 'Akun Google Anda tidak menyediakan alamat email yang valid.');
@@ -106,7 +107,7 @@ class GoogleController extends Controller
                 }
 
                 // Tautkan akun Google TANPA menimpa password atau nama yang sudah ada
-                DB::transaction(function () use ($user, $googleId, $googleAvatar) {
+                DB::transaction(function () use ($user, $googleId, $safeInlineAvatar) {
                     $dirty = false;
 
                     if (empty($user->google_id)) {
@@ -114,8 +115,8 @@ class GoogleController extends Controller
                         $dirty = true;
                     }
 
-                    if (!empty($googleAvatar) && (empty($user->avatar) || str_starts_with($user->avatar, 'https://lh3.googleusercontent.com'))) {
-                        $user->avatar = $googleAvatar;
+                    if (!empty($safeInlineAvatar) && (empty($user->avatar) || str_starts_with($user->avatar, 'https://lh3.googleusercontent.com'))) {
+                        $user->avatar = $safeInlineAvatar;
                         $dirty = true;
                     }
 
@@ -149,12 +150,12 @@ class GoogleController extends Controller
                 });
             } else {
                 // 3. Buat akun baru yang konsisten 100% dengan registrasi reguler
-                $user = DB::transaction(function () use ($email, $googleId, $googleName, $googleAvatar) {
+                $user = DB::transaction(function () use ($email, $googleId, $googleName, $safeInlineAvatar) {
                     $newUser = User::create([
                         'name' => $googleName !== '' ? $googleName : explode('@', $email)[0],
                         'email' => $email,
                         'google_id' => $googleId,
-                        'avatar' => $googleAvatar,
+                        'avatar' => $safeInlineAvatar,
                         'password' => Hash::make(Str::random(32)),
                     ]);
 
@@ -178,6 +179,16 @@ class GoogleController extends Controller
 
                     return $newUser;
                 });
+            }
+
+            // 3b. Simpan URL avatar Google Workspace yang panjang (>255 karakter) secara aman
+            // (berhasil penuh setelah migrasi kolom avatar ke TEXT, dan tidak memblokir login bila migrasi belum dijalankan)
+            if (!empty($googleAvatar) && strlen($googleAvatar) > 255 && (empty($user->avatar) || str_starts_with($user->avatar, 'https://lh3.googleusercontent.com'))) {
+                try {
+                    $user->update(['avatar' => $googleAvatar]);
+                } catch (\Throwable $avatarEx) {
+                    Log::warning('Google avatar URL melebihi batas kolom avatar (jalankan php artisan migrate): ' . $avatarEx->getMessage());
+                }
             }
 
             // 4. Login user ke Portal Program

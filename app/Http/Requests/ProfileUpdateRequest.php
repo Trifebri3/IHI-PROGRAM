@@ -16,6 +16,8 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $user = $this->user();
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -24,8 +26,14 @@ class ProfileUpdateRequest extends FormRequest
                 'lowercase',
                 'email',
                 'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
+                Rule::unique(User::class)->ignore($user->id),
+                function ($attribute, $value, $fail) use ($user) {
+                    if ($user->hasRole('Admin Program') && !User::isOfficialAdminEmail($value)) {
+                        $fail('Akun Admin Program wajib menggunakan email resmi @instituthijauindonesia.or.id.');
+                    }
+                },
             ],
+            'profile_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ];
     }
 }

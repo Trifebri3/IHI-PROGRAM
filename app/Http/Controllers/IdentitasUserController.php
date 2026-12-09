@@ -49,30 +49,43 @@ class IdentitasUserController extends Controller
     public function update(Request $request)
     {
         $user = Auth::user();
+        $isAdmin = $user->hasRole(['Super Admin', 'Admin Program']);
 
         // 1. Aturan Validasi Dasar untuk Tabel Utama, Profil, dan Alamat
         $rules = [
             // Tabel: users
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $user->id,
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                'unique:users,email,' . $user->id,
+                function ($attribute, $value, $fail) use ($user) {
+                    if ($user->hasRole('Admin Program') && !User::isOfficialAdminEmail($value)) {
+                        $fail('Akun Admin Program wajib menggunakan email resmi @instituthijauindonesia.or.id.');
+                    }
+                },
+            ],
 
             // Tabel: user_profiles
-            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'profile_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
 
-            // Tabel: addresses
-            'negara' => 'required|string|max:255',
-            'provinsi' => 'required|string|max:255',
-            'kabupaten' => 'required|string|max:255',
-            'kecamatan' => 'required|string|max:255',
-            'desa' => 'required|string|max:255',
-            'kampung' => 'required|string|max:255',
+            // Tabel: addresses (opsional untuk Super Admin & Admin Program)
+            'negara' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
+            'provinsi' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
+            'kabupaten' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
+            'kecamatan' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
+            'desa' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
+            'kampung' => ($isAdmin ? 'nullable' : 'required') . '|string|max:255',
             'detail_alamat' => 'nullable|string',
         ];
 
-        // 2. Validasi Dinamis Menyesuaikan Aturan 'is_required' dari Tabel biodata_fields
+        // 2. Validasi Dinamis Menyesuaikan Aturan 'is_required' dari Tabel biodata_fields (opsional bagi Admin)
         $biodataFields = BiodataField::all();
         foreach ($biodataFields as $field) {
-            $rule = $field->is_required ? 'required' : 'nullable';
+            $isRequired = !$isAdmin && $field->is_required;
+            $rule = $isRequired ? 'required' : 'nullable';
             if ($field->type === 'file') {
                 $hasFileUploaded = UserBiodataValue::where('user_id', $user->id)
                     ->where('biodata_field_id', $field->id)
@@ -82,7 +95,7 @@ class IdentitasUserController extends Controller
                 if ($hasFileUploaded) {
                     $rule = 'nullable';
                 } else {
-                    $rule = $field->is_required ? 'required|file|max:2048' : 'nullable|file|max:2048';
+                    $rule = $isRequired ? 'required|file|max:2048' : 'nullable|file|max:2048';
                 }
             }
             $rules['biodata.' . $field->id] = $rule;
@@ -124,13 +137,13 @@ class IdentitasUserController extends Controller
             Address::updateOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'negara' => $request->negara,
-                    'provinsi' => $request->provinsi,
-                    'kabupaten' => $request->kabupaten,
-                    'kecamatan' => $request->kecamatan,
-                    'desa' => $request->desa,
-                    'kampung' => $request->kampung,
-                    'detail_alamat' => $request->detail_alamat,
+                    'negara' => $request->negara ?: '-',
+                    'provinsi' => $request->provinsi ?: '-',
+                    'kabupaten' => $request->kabupaten ?: '-',
+                    'kecamatan' => $request->kecamatan ?: '-',
+                    'desa' => $request->desa ?: '-',
+                    'kampung' => $request->kampung ?: '-',
+                    'detail_alamat' => $request->detail_alamat ?? '-',
                 ]
             );
 

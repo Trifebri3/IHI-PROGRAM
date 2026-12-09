@@ -77,6 +77,35 @@ protected $fillable = [
         return $this->hasOne(AccountVerification::class);
     }
 
+    public const OFFICIAL_ADMIN_DOMAIN = '@instituthijauindonesia.or.id';
+
+    /**
+     * Cek apakah email menggunakan domain resmi @instituthijauindonesia.or.id (wajib untuk Admin Program).
+     */
+    public static function isOfficialAdminEmail(?string $email): bool
+    {
+        if (empty($email)) {
+            return false;
+        }
+
+        $normalized = strtolower(trim($email));
+
+        return str_ends_with($normalized, self::OFFICIAL_ADMIN_DOMAIN)
+            && strlen($normalized) > strlen(self::OFFICIAL_ADMIN_DOMAIN);
+    }
+
+    /**
+     * URL foto profil aktif (prioritas foto yang diunggah di profil, fallback ke avatar Google).
+     */
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        if ($this->profile && !empty($this->profile->profile_photo_path)) {
+            return asset('storage/' . ltrim($this->profile->profile_photo_path, '/'));
+        }
+
+        return $this->avatar ?: null;
+    }
+
     // Helper untuk cek status centang biru di Blade / Controller
     public function isVerifiedAccount(): bool
     {

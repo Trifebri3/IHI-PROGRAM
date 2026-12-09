@@ -46,6 +46,16 @@
         </div>
     @endif
 
+    @if($errors->any())
+        <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-semibold shadow-3xs">
+            <ul class="list-disc list-inside space-y-1">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- Search and Filter Bar -->
     <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-3xs mb-6">
         <form method="GET" action="{{ route('superadmin.users.index') }}" class="flex flex-col md:flex-row items-center justify-between gap-4">
@@ -157,7 +167,16 @@
                         <td class="p-4 text-center">
                             <input type="checkbox" name="user_ids[]" value="{{ $user->id }}" class="user-checkbox rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer">
                         </td>
-                        <td class="p-4 font-bold text-slate-800 text-sm">{{ $user->name }}</td>
+                        <td class="p-4 font-bold text-slate-800 text-sm">
+                            <span class="inline-flex items-center gap-1">
+                                <span>{{ $user->name }}</span>
+                                @if($user->isVerifiedAccount())
+                                    <svg class="w-4 h-4 text-sky-500 shrink-0" viewBox="0 0 24 24" fill="currentColor" title="Akun Terverifikasi (Centang Biru)" aria-hidden="true">
+                                        <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z"/>
+                                    </svg>
+                                @endif
+                            </span>
+                        </td>
                         <td class="p-4 text-slate-500 font-mono">{{ $user->email }}</td>
                         <td class="p-4">
                             @if($user->roles->isNotEmpty())
@@ -316,7 +335,8 @@
 
             <div class="space-y-1">
                 <label class="block text-[11px] font-bold uppercase text-slate-500 tracking-wide">Alamat Email Resmi</label>
-                <input type="email" name="email" placeholder="Cth: ahmad@instituthijau.or.id" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all outline-none font-mono" required>
+                <input type="email" name="email" placeholder="Cth: nama@instituthijauindonesia.or.id" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all outline-none font-mono" required>
+                <p class="text-[10px] text-emerald-700 font-medium">Khusus role <strong>Admin Program</strong> wajib menggunakan email resmi <code>@instituthijauindonesia.or.id</code> (otomatis centang biru).</p>
             </div>
 
             <div class="space-y-1">

@@ -240,7 +240,16 @@ class UserController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => [
+                'required',
+                'email',
+                'unique:users,email',
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->role === 'Admin Program' && !User::isOfficialAdminEmail($value)) {
+                        $fail('Akun dengan role Admin Program wajib menggunakan email resmi @instituthijauindonesia.or.id.');
+                    }
+                },
+            ],
             'password' => 'required|string|min:8',
             'role' => 'required|exists:roles,name',
         ]);
@@ -249,9 +258,15 @@ class UserController extends Controller
             // 1. Create User
             $user = User::create([
                 'name' => trim($request->name),
-                'email' => trim($request->email),
+                'email' => strtolower(trim($request->email)),
                 'password' => bcrypt($request->password),
             ]);
+
+            // Auto-verifikasi email untuk Super Admin & Admin Program
+            if (in_array($request->role, ['Super Admin', 'Admin Program'], true)) {
+                $user->email_verified_at = now();
+                $user->save();
+            }
 
             // 2. Assign Role (Spatie)
             $user->assignRole($request->role);
@@ -263,6 +278,13 @@ class UserController extends Controller
 
             Address::create([
                 'user_id' => $user->id,
+                'negara' => '-',
+                'provinsi' => '-',
+                'kabupaten' => '-',
+                'kecamatan' => '-',
+                'desa' => '-',
+                'kampung' => '-',
+                'detail_alamat' => '-',
             ]);
         });
 
@@ -275,7 +297,16 @@ class UserController extends Controller
 
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $user->id,
+            'email' => [
+                'required',
+                'email',
+                'unique:users,email,' . $user->id,
+                function ($attribute, $value, $fail) use ($request) {
+                    if ($request->role === 'Admin Program' && !User::isOfficialAdminEmail($value)) {
+                        $fail('Akun dengan role Admin Program wajib menggunakan email resmi @instituthijauindonesia.or.id.');
+                    }
+                },
+            ],
             'role' => 'required|exists:roles,name',
             'password' => 'nullable|string|min:8',
         ]);
@@ -284,8 +315,8 @@ class UserController extends Controller
 
         DB::transaction(function () use ($request, $user, $admin) {
             $updateData = [
-                'name' => $request->name,
-                'email' => $request->email,
+                'name' => trim($request->name),
+                'email' => strtolower(trim($request->email)),
             ];
 
             $passwordChanged = false;
@@ -299,8 +330,11 @@ class UserController extends Controller
             $user->update($updateData);
             if ($passwordChanged) {
                 $user->must_change_password = false;
-                $user->save();
             }
+            if (in_array($request->role, ['Super Admin', 'Admin Program'], true) && is_null($user->email_verified_at)) {
+                $user->email_verified_at = now();
+            }
+            $user->save();
 
             // 2. Update Role (Spatie)
             $user->syncRoles([$request->role]);

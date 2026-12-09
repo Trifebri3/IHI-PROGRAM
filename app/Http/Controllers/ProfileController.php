@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\UserProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -16,7 +18,7 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): View
     {
-        $user = $request->user();
+        $user = $request->user()->load('profile');
 
         if ($user->hasRole('Super Admin')) {
             return view('profile.edit_superadmin', compact('user'));
@@ -30,17 +32,37 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information.
+     * Update the user's profile information (termasuk foto profil untuk Admin Program & Super Admin).
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user->fill([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ]);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = $user->hasRole(['Super Admin', 'Admin Program']) ? now() : null;
         }
 
-        $request->user()->save();
+        $user->save();
+
+        // Penanganan unggah foto profil
+        if ($request->hasFile('profile_photo')) {
+            $existingProfile = UserProfile::where('user_id', $user->id)->first();
+            if ($existingProfile && $existingProfile->profile_photo_path) {
+                Storage::disk('public')->delete($existingProfile->profile_photo_path);
+            }
+
+            $path = $request->file('profile_photo')->store('profiles', 'public');
+            UserProfile::updateOrCreate(
+                ['user_id' => $user->id],
+                ['profile_photo_path' => $path]
+            );
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

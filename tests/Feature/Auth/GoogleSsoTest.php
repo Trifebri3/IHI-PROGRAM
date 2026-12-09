@@ -269,7 +269,7 @@ class GoogleSsoTest extends TestCase
             'status' => 'published',
         ]);
 
-        $adminProgram = User::factory()->create(['email' => 'ap@example.com']);
+        $adminProgram = User::factory()->create(['email' => 'ap@instituthijauindonesia.or.id']);
         $adminProgram->assignRole('Admin Program');
         $adminProgram->managedPrograms()->attach($program->id);
 
@@ -277,7 +277,100 @@ class GoogleSsoTest extends TestCase
         $this->postJson('/api/sso/validate', ['token' => $apToken])
             ->assertStatus(200)
             ->assertJsonPath('data.user.role', 'admin_program')
+            ->assertJsonPath('data.user.is_verified', true)
             ->assertJsonPath('data.user.managed_program_ids', [$program->id]);
+
+        // Akun Admin Program yang bukan @instituthijauindonesia.or.id tidak boleh mendapat role admin_program di SSO
+        $nonOfficialAdmin = User::factory()->create(['email' => 'ap@gmail.com']);
+        $nonOfficialAdmin->assignRole('Admin Program');
+        $nonOfficialAdmin->managedPrograms()->attach($program->id);
+
+        $badToken = \App\Http\Controllers\Api\SSOController::issueOneTimeToken($nonOfficialAdmin);
+        $this->postJson('/api/sso/validate', ['token' => $badToken])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'student')
+            ->assertJsonPath('data.user.managed_program_ids', []);
+    }
+
+    public function test_admin_program_requires_official_ihi_email_and_admins_can_upload_profile_photo_with_blue_check(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Admin Program', 'guard_name' => 'web']);
+
+        $superAdmin = User::factory()->create(['email' => 'superadmin@instituthijauindonesia.or.id']);
+        $superAdmin->assignRole('Super Admin');
+
+        // 1. Gagal membuat Admin Program dengan email non-@instituthijauindonesia.or.id
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.users.store'), [
+                'name' => 'Calon Admin',
+                'email' => 'calon@gmail.com',
+                'password' => 'Password123!',
+                'role' => 'Admin Program',
+            ])
+            ->assertSessionHasErrors('email');
+
+        // 2. Berhasil membuat Admin Program dengan email resmi @instituthijauindonesia.or.id + auto centang biru
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.users.store'), [
+                'name' => 'Admin Resmi IHI',
+                'email' => 'pj.program@instituthijauindonesia.or.id',
+                'password' => 'Password123!',
+                'role' => 'Admin Program',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $adminProgram = User::where('email', 'pj.program@instituthijauindonesia.or.id')->first();
+        $this->assertNotNull($adminProgram);
+        $this->assertNotNull($adminProgram->email_verified_at);
+        $this->assertTrue($adminProgram->isVerifiedAccount());
+        $this->assertTrue($superAdmin->isVerifiedAccount());
+
+        // 3. Admin Program & Super Admin bisa upload foto profil via /profile
+        $fakePhoto = \Illuminate\Http\UploadedFile::fake()->create('avatar.jpg', 100, 'image/jpeg');
+        $this->actingAs($adminProgram)
+            ->patch(route('profile.update'), [
+                'name' => 'Admin Resmi IHI',
+                'email' => 'pj.program@instituthijauindonesia.or.id',
+                'profile_photo' => $fakePhoto,
+            ])
+            ->assertRedirect(route('profile.edit'))
+            ->assertSessionHasNoErrors();
+
+        $adminProgram->refresh();
+        $this->assertNotNull($adminProgram->profile?->profile_photo_path);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($adminProgram->profile->profile_photo_path);
+
+        // 4. Admin Program tidak bisa mengganti emailnya ke domain luar
+        $this->actingAs($adminProgram)
+            ->patch(route('profile.update'), [
+                'name' => 'Admin Resmi IHI',
+                'email' => 'admin@gmail.com',
+            ])
+            ->assertSessionHasErrors('email');
+    }
+
+    public function test_google_workspace_account_with_very_long_avatar_url_can_login(): void
+    {
+        $longAvatar = 'https://lh3.googleusercontent.com/a-/' . str_repeat('A', 900) . '=s96-c';
+        $state = $this->extractEncryptedState('program');
+
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-workspace-900',
+            'name' => 'OFFICIAL Digital Technology & Innovation',
+            'email' => 'dti@instituthijauindonesia.or.id',
+            'avatar' => $longAvatar,
+        ]);
+
+        $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+
+        $response->assertRedirect('/dashboard');
+        $this->assertAuthenticated();
+
+        $user = User::where('email', 'dti@instituthijauindonesia.or.id')->first();
+        $this->assertNotNull($user);
+        $this->assertSame($longAvatar, $user->avatar);
     }
 
     public function test_google_callback_with_alumni_intent_and_sso_alumni_route_redirect_to_alumni_portal(): void

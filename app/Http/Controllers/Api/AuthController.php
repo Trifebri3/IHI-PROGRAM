@@ -54,7 +54,7 @@ class AuthController extends Controller
             return 'super_admin';
         }
 
-        if ($user->hasRole('Admin Program')) {
+        if ($user->hasRole('Admin Program') && User::isOfficialAdminEmail($user->email)) {
             return 'admin_program';
         }
 
@@ -66,7 +66,7 @@ class AuthController extends Controller
      */
     public static function getManagedProgramIds(User $user): array
     {
-        if (!$user->hasRole('Admin Program')) {
+        if (!$user->hasRole('Admin Program') || !User::isOfficialAdminEmail($user->email)) {
             return [];
         }
 
@@ -98,6 +98,7 @@ class AuthController extends Controller
                 'role' => $role,
                 'roles' => $user->getRoleNames()->values()->all(),
                 'managed_program_ids' => $managedProgramIds,
+                'is_verified' => $user->isVerifiedAccount(),
             ],
             'programs' => $myPrograms,
         ];
@@ -162,6 +163,7 @@ class AuthController extends Controller
         $userData['role'] = self::resolveUserRole($user);
         $userData['roles'] = $user->getRoleNames()->values()->all();
         $userData['managed_program_ids'] = self::getManagedProgramIds($user);
+        $userData['is_verified'] = $user->isVerifiedAccount();
 
         return response()->json([
             'status' => 'success',
