@@ -20,16 +20,16 @@
             <p class="text-xs text-slate-400 mt-1">Gubernansi alur bertingkat dan pembuatan formulir dinamis murni Controller.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <form action="{{ route('adminprogram.programs.theme_color', $program->id) }}" method="POST"
+            <form id="ws-theme-form" action="{{ route('adminprogram.programs.theme_color', $program->id) }}" method="POST"
                   class="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
                 @csrf
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Tone Warna:</span>
                 <div class="flex items-center gap-1">
                     @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
                         <button type="button"
-                                onclick="document.getElementById('ws_theme_color').value='{{ $preset['hex'] }}'"
+                                onclick="document.getElementById('ws_theme_color').value='{{ $preset['hex'] }}'; document.getElementById('ws-theme-form').submit();"
                                 title="{{ $preset['name'] }}"
-                                class="w-4 h-4 rounded-full border border-white shadow-xs ring-1 ring-slate-300 hover:scale-125 transition-transform cursor-pointer"
+                                class="w-4 h-4 rounded-full border border-white shadow-xs ring-1 {{ $program->resolved_theme_color === $preset['hex'] ? 'ring-2 ring-slate-900 scale-110' : 'ring-slate-300' }} hover:scale-125 transition-transform cursor-pointer"
                                 style="background-color: {{ $preset['hex'] }};"></button>
                     @endforeach
                 </div>

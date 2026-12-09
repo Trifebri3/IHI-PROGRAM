@@ -35,18 +35,20 @@ new class extends Component {
     @else
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             @foreach($myPrograms as $program)
-                <div class="bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-emerald-500 transition-all duration-300 flex flex-col justify-between">
+                @php $cardShades = $program->theme_palette['shades']; @endphp
+                <div class="bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+                     style="border-top: 4px solid {{ $cardShades['600'] }};">
 
                     <div class="relative h-32 bg-slate-100">
                         @if($program->banner_path)
                             <img src="{{ asset('storage/' . $program->banner_path) }}" class="w-full h-full object-cover">
                         @else
-                            <div class="w-full h-full bg-gradient-to-br from-emerald-800 to-green-700"></div>
+                            <div class="w-full h-full" style="background: linear-gradient(135deg, {{ $cardShades['800'] }}, {{ $cardShades['950'] }});"></div>
                         @endif
 
                         <div class="absolute top-3 right-3">
                             @if($program->status === 'published')
-                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500 text-white shadow-sm">PUBLISHED</span>
+                                <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-full text-white shadow-sm" style="background-color: {{ $cardShades['600'] }};">PUBLISHED</span>
                             @else
                                 <span class="px-2.5 py-0.5 text-[10px] font-bold rounded-full bg-slate-400 text-white shadow-sm">DRAFT</span>
                             @endif
@@ -56,7 +58,8 @@ new class extends Component {
                             @if($program->logo_path)
                                 <img src="{{ asset('storage/' . $program->logo_path) }}" class="w-full h-full object-cover rounded-full">
                             @else
-                                <div class="w-full h-full bg-emerald-600 rounded-full flex items-center justify-center text-[10px] text-white font-extrabold uppercase">
+                                <div class="w-full h-full rounded-full flex items-center justify-center text-[10px] text-white font-extrabold uppercase"
+                                     style="background-color: {{ $cardShades['600'] }};">
                                     {{ substr($program->name, 0, 2) }}
                                 </div>
                             @endif
@@ -86,7 +89,8 @@ new class extends Component {
 
                         <div class="mt-5 pt-3.5 border-t border-slate-50 flex justify-end">
                             <a href="{{ route('adminprogram.programs.workspace', $program->id) }}"
-                               class="inline-flex items-center px-4 py-2 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-200 group">
+                               class="inline-flex items-center px-4 py-2 text-white text-xs font-bold rounded-xl shadow-sm transition-all duration-200 group hover:opacity-90"
+                               style="background: linear-gradient(135deg, {{ $cardShades['600'] }}, {{ $cardShades['700'] }});">
                                 <span>Kelola Isi Program</span>
                                 <svg class="w-3.5 h-3.5 ml-1.5 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>

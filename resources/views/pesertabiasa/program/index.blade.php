@@ -44,23 +44,26 @@
                 
                 // VALIDASI BARU: Program dianggap tutup jika kolom is_open bernilai false (0)
                 $isClosed = !$program->is_open;
+                $cardShades = $program->theme_palette['shades'];
             @endphp
 
             <div class="bg-white rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-2xs
-                {{ ($reg && $reg->status === 'failed') || $isClosed ? 'border-slate-200 bg-slate-50/50 opacity-85' : 'border-slate-100 hover:border-emerald-500 hover:shadow-md' }}">
+                {{ ($reg && $reg->status === 'failed') || $isClosed ? 'border-slate-200 bg-slate-50/50 opacity-85' : 'border-slate-100 hover:shadow-md' }}"
+                style="{{ ($reg && $reg->status === 'failed') || $isClosed ? '' : 'border-top: 4px solid ' . $cardShades['600'] . ';' }}">
 
                 <div class="relative w-full bg-slate-100" style="aspect-ratio: 3 / 1;">
                     @if($program->banner_path)
                         <img src="{{ asset('storage/' . $program->banner_path) }}" alt="Banner {{ $program->name }}" class="w-full h-full object-cover object-center">
                     @else
-                        <div class="w-full h-full bg-gradient-to-br from-emerald-800 to-green-700"></div>
+                        <div class="w-full h-full" style="background: linear-gradient(135deg, {{ $cardShades['800'] }}, {{ $cardShades['950'] }});"></div>
                     @endif
 
                     <div class="absolute -bottom-5 left-5 w-12 h-12 bg-white p-0.5 rounded-full shadow border flex items-center justify-center overflow-hidden">
                         @if($program->logo_path)
                             <img src="{{ asset('storage/' . $program->logo_path) }}" class="w-full h-full object-cover rounded-full">
                         @else
-                            <div class="w-full h-full bg-emerald-600 rounded-full flex items-center justify-center text-white font-extrabold text-sm uppercase">
+                            <div class="w-full h-full rounded-full flex items-center justify-center text-white font-extrabold text-sm uppercase"
+                                 style="background-color: {{ $cardShades['600'] }};">
                                 {{ substr($program->name, 0, 2) }}
                             </div>
                         @endif
@@ -239,7 +242,8 @@
                                     </button>
                                 @else
                                     <a href="{{ route('program.apply', $program->id) }}"
-                                       class="block w-full py-2.5 text-center bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 text-white font-bold rounded-xl shadow-md shadow-emerald-50 transition-all text-xs uppercase tracking-wider">
+                                       class="block w-full py-2.5 text-center text-white font-bold rounded-xl shadow-md transition-all text-xs uppercase tracking-wider hover:opacity-90"
+                                       style="background: linear-gradient(135deg, {{ $cardShades['600'] }}, {{ $cardShades['700'] }});">
                                         Ikuti Program Kerja
                                     </a>
                                 @endif
