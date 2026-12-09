@@ -35,6 +35,7 @@ class ProgramIntegrationController extends Controller
                 'description'  => $registration->program->description,
                 'total_hours'  => $registration->program->total_hours,
                 'score_schema' => $registration->program->score_schema,
+                'theme_color'  => $registration->program->resolved_theme_color,
             ]
         ];
 

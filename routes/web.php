@@ -208,6 +208,8 @@ Route::prefix('adminprogram')
 // SAKLAR HARDCORE: Sekarang masuk ke grup dan menggunakan ProgramWorkspaceController yang benar
         Route::post('/programs/{id}/toggle-registration', [ProgramWorkspaceController::class, 'toggleRegistration'])
             ->name('programs.toggle');
+        Route::post('/programs/{id}/theme-color', [ProgramWorkspaceController::class, 'updateThemeColor'])
+            ->name('programs.theme_color');
     
     
         // Form Builder - Perakitan Field Kustom Pendaftaran

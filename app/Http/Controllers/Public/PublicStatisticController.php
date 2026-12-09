@@ -288,8 +288,8 @@ class PublicStatisticController extends Controller
                     'description'      => 'Peserta yang telah lolos seleksi dan diterima resmi sebagai Official Peserta.',
                     'participantLabel' => 'Official Peserta',
                     'theme'            => 'emerald',
-                    'chartColor'       => '#059669',
-                    'chartHoverColor'  => '#047857',
+                    'chartColor'       => $programModel->theme_palette['shades']['600'],
+                    'chartHoverColor'  => $programModel->theme_palette['shades']['700'],
                 ],
                 $this->buildLayerData($layerUserIds['official'], $totalOfficial)
             ),

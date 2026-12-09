@@ -155,9 +155,11 @@
         return 'Kab. ' + trimmed;
     }
 
-    function getProvinceColor(count, maxCount, themeKey) {
+    function getProvinceColor(count, maxCount, themeKey, customSwatches) {
         if (!count || count <= 0) return '#f8fafc';
-        const palette = (THEME_PALETTES[themeKey] || THEME_PALETTES.emerald).swatches;
+        const palette = (customSwatches && customSwatches.length >= 4)
+            ? customSwatches
+            : (THEME_PALETTES[themeKey] || THEME_PALETTES.emerald).swatches;
         const ratio = count / Math.max(1, maxCount);
         if (ratio > 0.75) return palette[3];
         if (ratio > 0.45) return palette[2];
@@ -284,6 +286,7 @@
 
         let currentParticipantLabel = config.participantLabel || 'Peserta';
         let currentTheme = config.theme || 'emerald';
+        let currentSwatches = config.customSwatches || null;
 
         const INDONESIA_BOUNDS = [[-11.2, 94.8], [6.2, 141.2]];
 
@@ -456,7 +459,9 @@
                 `;
                 return;
             }
-            const sw = (THEME_PALETTES[currentTheme] || THEME_PALETTES.emerald).swatches;
+            const sw = (currentSwatches && currentSwatches.length >= 4)
+                ? currentSwatches
+                : (THEME_PALETTES[currentTheme] || THEME_PALETTES.emerald).swatches;
             legendEl.innerHTML = `
                 <span class="font-sans font-bold text-slate-400">Sedikit</span>
                 <span class="w-3 h-3 inline-block rounded-xs" style="background:${sw[0]};"></span>
@@ -859,7 +864,7 @@
             const count = dataProvinsi[cleanedName] || 0;
 
             return {
-                fillColor: getProvinceColor(count, maxProvinceCount, currentTheme),
+                fillColor: getProvinceColor(count, maxProvinceCount, currentTheme, currentSwatches),
                 weight: 1.5,
                 opacity: 0.9,
                 color: '#ffffff',
@@ -950,6 +955,7 @@
                 options = options || {};
                 if (options.participantLabel) currentParticipantLabel = options.participantLabel;
                 if (options.theme) currentTheme = options.theme;
+                currentSwatches = options.customSwatches || null;
 
                 ingestParticipants(newParticipants);
                 rebuildProvinceLayer();

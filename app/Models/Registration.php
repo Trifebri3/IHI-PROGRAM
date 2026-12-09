@@ -77,6 +77,7 @@ public function currentStage(): BelongsTo
                     'name'        => $registration->program->name,
                     'slug'        => $registration->program->slug,
                     'status'      => $registration->program->status,
+                    'theme_color' => $registration->program->resolved_theme_color,
                 ]
             ];
 

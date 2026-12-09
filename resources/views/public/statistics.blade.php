@@ -1,7 +1,9 @@
 @extends('layouts.public')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+@include('components.program-theme-style', ['program' => $program])
+
+<div class="program-theme-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
 
     {{-- Header Program & Aksi Cepat --}}
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
@@ -184,9 +186,18 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 @include('public.partials.satellite-heatmap-engine')
 
+@php
+    $programSwatches = [
+        $program->theme_palette['shades']['200'],
+        $program->theme_palette['shades']['400'],
+        $program->theme_palette['shades']['600'],
+        $program->theme_palette['shades']['800'],
+    ];
+@endphp
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const LAYERS = @json($layers);
+    const PROGRAM_SWATCHES = @json($programSwatches);
     const LAYER_ORDER = ['pendaftar', 'official', 'alumni'];
     let activeLayerKey = @json($initialLayer);
 
@@ -401,6 +412,7 @@ document.addEventListener('DOMContentLoaded', function () {
             statsMapController.setData(layer.participants, {
                 participantLabel: layer.participantLabel,
                 theme: layer.theme,
+                customSwatches: layerKey === 'official' ? PROGRAM_SWATCHES : null,
             });
         }
 

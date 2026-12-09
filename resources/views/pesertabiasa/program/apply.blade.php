@@ -3,7 +3,9 @@
 @section('title', 'Formulir Aplikasi Registrasi')
 
 @section('content')
-<div class="py-6 max-w-3xl mx-auto space-y-6 px-4 sm:px-6">
+@include('components.program-theme-style', ['program' => $program])
+
+<div class="program-theme-scope py-6 max-w-3xl mx-auto space-y-6 px-4 sm:px-6">
 
     <div>
         <a href="{{ route('programs.catalog') }}" class="inline-flex items-center text-xs bg-white text-slate-600 px-3.5 py-2 rounded-xl hover:bg-slate-50 transition font-bold border shadow-3xs">
@@ -11,7 +13,8 @@
         </a>
     </div>
 
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100"
+         style="border-top: 4px solid {{ $program->resolved_theme_color }};">
         <div class="border-b pb-4 mb-6">
             <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md uppercase tracking-wider font-mono">Dynamic Form Pipeline</span>
             <h3 class="text-xl font-extrabold text-slate-800 tracking-tight mt-2.5">{{ $program->name }}</h3>

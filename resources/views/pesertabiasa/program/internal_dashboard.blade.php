@@ -3,12 +3,16 @@
 @section('title', 'Internal Dashboard Program')
 
 @section('content')
-<div class="py-6 max-w-7xl mx-auto space-y-6 px-4 sm:px-6 lg:px-8">
+@include('components.program-theme-style', ['program' => $program])
+
+<div class="program-theme-scope py-6 max-w-7xl mx-auto space-y-6 px-4 sm:px-6 lg:px-8">
 
     <!-- Header Panel -->
-    <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div class="text-white p-6 rounded-2xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+         style="background: linear-gradient(135deg, {{ $program->theme_palette['shades']['800'] }}, {{ $program->theme_palette['shades']['950'] }});">
         <div>
-            <span class="text-[10px] font-bold text-emerald-400 bg-slate-800 px-2.5 py-1 rounded-md uppercase font-mono tracking-wider">Internal Privilege Space</span>
+            <span class="text-[10px] font-bold px-2.5 py-1 rounded-md uppercase font-mono tracking-wider"
+                  style="background-color: rgba(255,255,255,0.14); color: {{ $program->theme_palette['shades']['200'] }};">Internal Privilege Space</span>
             <h1 class="text-2xl font-black mt-2 tracking-tight">Selamat Datang, {{ auth()->user()->name }}</h1>
             <p class="text-xs text-slate-400 mt-1">Anda terdaftar resmi pada program: <span class="text-white font-bold">{{ $program->name }}</span></p>
         </div>

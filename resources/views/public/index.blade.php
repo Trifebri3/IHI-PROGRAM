@@ -115,14 +115,19 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         @foreach($programs as $index => $prog)
-            <div class="bg-white rounded-2xl border-2 border-slate-100 hover:border-emerald-600 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group overflow-hidden relative">
+            @php
+                $progShades = $prog->theme_palette['shades'];
+            @endphp
+            <div class="bg-white rounded-2xl border-2 border-slate-100 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group overflow-hidden relative"
+                 style="--card-color: {{ $progShades['600'] }}; --card-dark: {{ $progShades['700'] }}; --card-soft: {{ $progShades['50'] }}; border-top: 4px solid {{ $progShades['600'] }};">
                 
                 <div class="relative h-48 w-full bg-slate-100 overflow-hidden shrink-0">
                     @if($prog->banner_path)
                         <img src="{{ asset('storage/' . $prog->banner_path) }}" alt="Banner {{ $prog->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                     @else
-                        <div class="w-full h-full bg-gradient-to-br from-emerald-800 to-emerald-950 flex items-center justify-center p-4">
-                            <span class="text-emerald-500/10 font-black text-5xl tracking-widest select-none uppercase font-mono">
+                        <div class="w-full h-full flex items-center justify-center p-4"
+                             style="background: linear-gradient(135deg, {{ $progShades['800'] }}, {{ $progShades['950'] }});">
+                            <span class="text-white/15 font-black text-5xl tracking-widest select-none uppercase font-mono">
                                 ACTIVE
                             </span>
                         </div>
@@ -134,7 +139,8 @@
                         @if($prog->logo_path)
                             <img src="{{ asset('storage/' . $prog->logo_path) }}" alt="Logo {{ $prog->name }}" class="w-full h-full object-contain rounded-lg">
                         @else
-                            <div class="w-full h-full bg-emerald-50 text-emerald-700 flex items-center justify-center font-black font-mono text-base rounded-lg uppercase">
+                            <div class="w-full h-full flex items-center justify-center font-black font-mono text-base rounded-lg uppercase"
+                                 style="background-color: {{ $progShades['50'] }}; color: {{ $progShades['700'] }};">
                                 {{ substr($prog->name, 0, 2) }}
                             </div>
                         @endif
@@ -143,7 +149,7 @@
 
                 <div class="p-6 flex-1 flex flex-col justify-between bg-white">
                     <div>
-                        <h3 class="font-bold text-lg text-slate-900 group-hover:text-emerald-600 transition-colors mb-2 leading-snug uppercase tracking-tight">
+                        <h3 class="font-bold text-lg text-slate-900 transition-colors mb-2 leading-snug uppercase tracking-tight">
                             {{ $prog->name }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-500 mb-6 leading-relaxed line-clamp-3">
@@ -154,7 +160,8 @@
                     <div class="space-y-2.5 pt-4 border-t border-slate-100">
                         
                         <a href="{{ route('public.program.stats', $prog->public_slug) }}"
-                           class="flex items-center justify-center gap-2 w-full text-center py-3 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white text-xs font-bold rounded-xl transition-all">
+                           class="flex items-center justify-center gap-2 w-full text-center py-3 text-xs font-bold rounded-xl transition-all hover:opacity-90"
+                           style="background-color: {{ $progShades['50'] }}; color: {{ $progShades['700'] }}; border: 1px solid {{ $progShades['200'] }};">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
                             </svg>
@@ -162,7 +169,8 @@
                         </a>
 
                         <a href="{{ route('public.program.participants', $prog->public_slug) }}"
-                           class="flex items-center justify-center gap-2 w-full text-center py-3 bg-white border border-slate-200 text-slate-700 hover:border-emerald-600 hover:text-emerald-600 text-xs font-bold rounded-xl transition-all">
+                           class="flex items-center justify-center gap-2 w-full text-center py-3 text-white text-xs font-bold rounded-xl transition-all hover:opacity-90 shadow-xs"
+                           style="background-color: {{ $progShades['600'] }};">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                             </svg>

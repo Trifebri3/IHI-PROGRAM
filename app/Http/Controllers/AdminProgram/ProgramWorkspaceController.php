@@ -1451,4 +1451,27 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
         return redirect()->route('adminprogram.programs.workspace', [$id, 'active_panel' => 'checking'])
             ->with('success', 'Status pemeriksaan dan kelompok peserta berhasil diperbarui!');
     }
+
+    /**
+     * Perbarui tone warna khusus program (berlaku untuk Portal Program & E-Learning).
+     */
+    public function updateThemeColor(Request $request, $id)
+    {
+        $program = Program::findOrFail($id);
+        $user = auth()->user();
+
+        if (!$user || (!$user->hasRole('Super Admin') && !$program->managers()->where('users.id', $user->id)->exists())) {
+            abort(403, 'Anda tidak memiliki izin mengubah tone warna program ini.');
+        }
+
+        $validated = $request->validate([
+            'theme_color' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+        ]);
+
+        $program->update([
+            'theme_color' => \App\Support\ProgramTheme::sanitize($validated['theme_color']),
+        ]);
+
+        return redirect()->back()->with('success', 'Tone warna program berhasil diperbarui dan akan otomatis tersinkron ke tampilan program & E-Learning!');
+    }
 }

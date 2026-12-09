@@ -54,7 +54,14 @@
                                 <div class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-[10px] font-black text-slate-400 flex items-center justify-center mx-auto">N/A</div>
                             @endif
                         </td>
-                        <td class="p-4 font-bold text-slate-800 text-sm">{{ $program->name }}</td>
+                        <td class="p-4 font-bold text-slate-800 text-sm">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-white shadow-xs ring-1 ring-slate-200"
+                                      style="background-color: {{ $program->resolved_theme_color }};"
+                                      title="Tone Warna: {{ $program->resolved_theme_color }}"></span>
+                                <span>{{ $program->name }}</span>
+                            </div>
+                        </td>
                         <td class="p-4 text-slate-500 font-medium">
                             @if($program->managers->isNotEmpty())
                                 <div class="flex flex-wrap gap-1">
@@ -147,6 +154,32 @@
                 </div>
             </div>
 
+            <div class="space-y-2 pt-1">
+                <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Tone Warna Program (Portal &amp; E-Learning)</label>
+                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
+                            <button type="button"
+                                    onclick="setProgramThemeColor('edit', '{{ $preset['hex'] }}')"
+                                    title="{{ $preset['name'] }}"
+                                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs ring-1 ring-slate-200 hover:scale-110 transition-transform cursor-pointer"
+                                    style="background-color: {{ $preset['hex'] }};"></button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="edit_theme_color_picker" value="#059669"
+                               oninput="setProgramThemeColor('edit', this.value)"
+                               class="w-11 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
+                        <input type="text" name="theme_color" id="edit_theme_color" value="#059669" pattern="^#[0-9A-Fa-f]{6}$"
+                               oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) setProgramThemeColor('edit', this.value)"
+                               class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase bg-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                        <span id="edit_theme_preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs" style="background-color: #059669;">
+                            Pratinjau Tone Program
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                 <div class="space-y-1.5">
                     <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Icon / Logo Berkas</label>
@@ -163,6 +196,32 @@
                         <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span><strong>Panduan Banner:</strong> Rasio lebar 3:1 (contoh: <strong>1200 x 400 piksel</strong>). JPEG/PNG maks 3MB.</span>
                     </p>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Tone Warna Program (Portal &amp; E-Learning)</label>
+                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
+                            <button type="button"
+                                    onclick="setProgramThemeColor('create', '{{ $preset['hex'] }}')"
+                                    title="{{ $preset['name'] }}"
+                                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs ring-1 ring-slate-200 hover:scale-110 transition-transform cursor-pointer"
+                                    style="background-color: {{ $preset['hex'] }};"></button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="create_theme_color_picker" value="#059669"
+                               oninput="setProgramThemeColor('create', this.value)"
+                               class="w-11 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
+                        <input type="text" name="theme_color" id="create_theme_color" value="#059669" pattern="^#[0-9A-Fa-f]{6}$"
+                               oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) setProgramThemeColor('create', this.value)"
+                               class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase bg-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                        <span id="create_theme_preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs" style="background-color: #059669;">
+                            Pratinjau Tone Program
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -238,6 +297,32 @@
                 </div>
             </div>
 
+            <div class="space-y-2 pt-1">
+                <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Tone Warna Program (Portal &amp; E-Learning)</label>
+                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
+                            <button type="button"
+                                    onclick="setProgramThemeColor('create', '{{ $preset['hex'] }}')"
+                                    title="{{ $preset['name'] }}"
+                                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs ring-1 ring-slate-200 hover:scale-110 transition-transform cursor-pointer"
+                                    style="background-color: {{ $preset['hex'] }};"></button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="create_theme_color_picker" value="#059669"
+                               oninput="setProgramThemeColor('create', this.value)"
+                               class="w-11 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
+                        <input type="text" name="theme_color" id="create_theme_color" value="#059669" pattern="^#[0-9A-Fa-f]{6}$"
+                               oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) setProgramThemeColor('create', this.value)"
+                               class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase bg-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                        <span id="create_theme_preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs" style="background-color: #059669;">
+                            Pratinjau Tone Program
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
                     <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Status Sinkronisasi</label>
@@ -252,6 +337,32 @@
                         <option value="0">Tidak</option>
                         <option value="1">Ya</option>
                     </select>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-1">
+                <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Tone Warna Program (Portal &amp; E-Learning)</label>
+                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
+                            <button type="button"
+                                    onclick="setProgramThemeColor('edit', '{{ $preset['hex'] }}')"
+                                    title="{{ $preset['name'] }}"
+                                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs ring-1 ring-slate-200 hover:scale-110 transition-transform cursor-pointer"
+                                    style="background-color: {{ $preset['hex'] }};"></button>
+                        @endforeach
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input type="color" id="edit_theme_color_picker" value="#059669"
+                               oninput="setProgramThemeColor('edit', this.value)"
+                               class="w-11 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
+                        <input type="text" name="theme_color" id="edit_theme_color" value="#059669" pattern="^#[0-9A-Fa-f]{6}$"
+                               oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) setProgramThemeColor('edit', this.value)"
+                               class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase bg-white focus:ring-1 focus:ring-emerald-500 outline-none">
+                        <span id="edit_theme_preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs" style="background-color: #059669;">
+                            Pratinjau Tone Program
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -293,6 +404,16 @@
         }
     }
 
+    function setProgramThemeColor(prefix, hex) {
+        const clean = (/^#[0-9A-Fa-f]{6}$/.test(hex || '')) ? hex.toLowerCase() : '#059669';
+        const picker = document.getElementById(prefix + '_theme_color_picker');
+        const input = document.getElementById(prefix + '_theme_color');
+        const preview = document.getElementById(prefix + '_theme_preview');
+        if (picker) picker.value = clean;
+        if (input) input.value = clean;
+        if (preview) preview.style.backgroundColor = clean;
+    }
+
     function editProgram(p) {
         document.getElementById('editForm').action = '/superadmin/programs/' + p.id;
         document.getElementById('edit_name').value = p.name || '';
@@ -300,6 +421,7 @@
         document.getElementById('edit_description').value = p.description || '';
         document.getElementById('edit_status').value = p.status || 'draft';
         document.getElementById('edit_is_pinned').value = p.is_pinned ? '1' : '0';
+        setProgramThemeColor('edit', p.theme_color || '#059669');
 
         // Format tanggal standar database Y-m-d ke input form HTML
         if(p.start_date) {

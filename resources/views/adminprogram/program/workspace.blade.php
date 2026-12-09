@@ -7,16 +7,38 @@
 <link href="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.snow.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/quill@2.0.2/dist/quill.js"></script>
 
-<div class="py-6 max-w-7xl mx-auto space-y-6 px-4 sm:px-6 lg:px-8">
+@include('components.program-theme-style', ['program' => $program])
+
+<div class="program-theme-scope py-6 max-w-7xl mx-auto space-y-6 px-4 sm:px-6 lg:px-8">
 
     <!-- Top Header Panel -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+    <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4"
+         style="border-top: 4px solid {{ $program->resolved_theme_color }};">
         <div>
             <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md uppercase tracking-wide">Operational Workspace (Native Engine)</span>
             <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2">{{ $program->name }}</h1>
             <p class="text-xs text-slate-400 mt-1">Gubernansi alur bertingkat dan pembuatan formulir dinamis murni Controller.</p>
         </div>
-        <div>
+        <div class="flex flex-wrap items-center gap-3">
+            <form action="{{ route('adminprogram.programs.theme_color', $program->id) }}" method="POST"
+                  class="flex flex-wrap items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                @csrf
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Tone Warna:</span>
+                <div class="flex items-center gap-1">
+                    @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
+                        <button type="button"
+                                onclick="document.getElementById('ws_theme_color').value='{{ $preset['hex'] }}'"
+                                title="{{ $preset['name'] }}"
+                                class="w-4 h-4 rounded-full border border-white shadow-xs ring-1 ring-slate-300 hover:scale-125 transition-transform cursor-pointer"
+                                style="background-color: {{ $preset['hex'] }};"></button>
+                    @endforeach
+                </div>
+                <input type="color" id="ws_theme_color" name="theme_color" value="{{ $program->resolved_theme_color }}"
+                       class="w-7 h-7 rounded-md border border-slate-300 bg-white cursor-pointer p-0.5">
+                <button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase tracking-wider rounded-lg transition cursor-pointer">
+                    Simpan
+                </button>
+            </form>
             <a href="{{ route('adminprogram.programs.index') }}" class="inline-flex items-center px-4 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold rounded-xl transition border">
                 &larr; Kembali ke Daftar
             </a>

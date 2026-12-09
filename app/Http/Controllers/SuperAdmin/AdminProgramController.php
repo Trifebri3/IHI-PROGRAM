@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\User;
+use App\Support\ProgramTheme;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ class AdminProgramController extends Controller
 
         DB::transaction(function () use ($request, $validated) {
             $data = $validated;
+            $data['theme_color'] = ProgramTheme::sanitize($request->input('theme_color'));
             if ($request->hasFile('logo')) $data['logo_path'] = $request->file('logo')->store('programs/logos', 'public');
             if ($request->hasFile('banner')) $data['banner_path'] = $request->file('banner')->store('programs/banners', 'public');
 
@@ -56,6 +58,7 @@ class AdminProgramController extends Controller
         'status' => 'required|in:draft,published',
         'logo' => 'nullable|image|max:2048',
         'banner' => 'nullable|image|max:3072',
+        'theme_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         'selected_admin_id' => [
             'required',
             'exists:users,id',
@@ -71,6 +74,9 @@ class AdminProgramController extends Controller
 
     DB::transaction(function () use ($request, $program, $validated) {
         $data = $validated;
+        if ($request->filled('theme_color')) {
+            $data['theme_color'] = ProgramTheme::sanitize($request->input('theme_color'));
+        }
 
         // Handle File Update
         if ($request->hasFile('logo')) {
@@ -131,6 +137,7 @@ class AdminProgramController extends Controller
             'status' => 'required|in:draft,published',
             'logo' => 'nullable|image|max:2048',
             'banner' => 'nullable|image|max:3072',
+            'theme_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'selected_admin_id' => [
             'required',
             'exists:users,id',

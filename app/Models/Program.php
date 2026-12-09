@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\ProgramStage;
 use App\Models\ProgramBiodataSchema;
+use App\Support\ProgramTheme;
 
 class Program extends Model
 {
@@ -17,6 +18,7 @@ class Program extends Model
         'description',
         'banner_path',
         'logo_path',
+        'theme_color',
         'quota',
         'start_date',
         'end_date',
@@ -135,6 +137,16 @@ class Program extends Model
         }
 
         return null;
+    }
+
+    public function getResolvedThemeColorAttribute(): string
+    {
+        return ProgramTheme::sanitize($this->theme_color);
+    }
+
+    public function getThemePaletteAttribute(): array
+    {
+        return ProgramTheme::palette($this->theme_color);
     }
 
     // Relasi ke Admin Program yang mengelola program ini

@@ -40,9 +40,14 @@ class AuthController extends Controller
                 'programs.description as program_description',
                 'programs.banner_path',
                 'programs.logo_path',
+                'programs.theme_color',
                 'registrations.final_id_number as nomor_induk'
             )
-            ->get();
+            ->get()
+            ->map(function ($row) {
+                $row->theme_color = \App\Support\ProgramTheme::sanitize($row->theme_color ?? null);
+                return $row;
+            });
     }
 
     /**
@@ -192,9 +197,13 @@ class AuthController extends Controller
     public function allPrograms()
     {
         $programs = DB::table('programs')
-            ->select('id', 'name')
+            ->select('id', 'name', 'theme_color', 'logo_path', 'banner_path')
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->map(function ($row) {
+                $row->theme_color = \App\Support\ProgramTheme::sanitize($row->theme_color ?? null);
+                return $row;
+            });
 
         return response()->json([
             'status' => 'success',
