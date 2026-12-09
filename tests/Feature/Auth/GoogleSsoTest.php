@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\Program;
+use App\Models\Registration;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as SocialiteUser;
+use Mockery;
+use Tests\TestCase;
+
+class GoogleSsoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function mockSocialiteGoogleUser(array $attributes): void
+    {
+        $socialiteUser = new SocialiteUser();
+        $socialiteUser->id = $attributes['id'] ?? 'google-uid-123';
+        $socialiteUser->name = $attributes['name'] ?? 'Peserta Google';
+        $socialiteUser->email = $attributes['email'] ?? 'peserta.google@example.com';
+        $socialiteUser->avatar = $attributes['avatar'] ?? 'https://lh3.googleusercontent.com/avatar.jpg';
+
+        $provider = Mockery::mock(\Laravel\Socialite\Two\GoogleProvider::class);
+        $provider->shouldReceive('stateless')->andReturnSelf();
+        $provider->shouldReceive('with')->andReturnUsing(function ($params) use ($provider) {
+            return $provider;
+        });
+        $provider->shouldReceive('user')->andReturn($socialiteUser);
+
+        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+    }
+
+    private function extractEncryptedState(string $intended = 'program'): string
+    {
+        $query = $intended === 'elearning' ? '?intended=elearning' : '';
+        $response = $this->get('/auth/google' . $query);
+        $response->assertRedirect();
+
+        $location = $response->headers->get('Location');
+        parse_str(parse_url($location, PHP_URL_QUERY) ?? '', $params);
+
+        $this->assertArrayHasKey('state', $params);
+
+        return $params['state'];
+    }
+
+    public function test_login_and_register_pages_display_active_google_buttons(): void
+    {
+        $this->withoutVite();
+
+        $this->get('/login')
+            ->assertStatus(200)
+            ->assertSee(route('auth.google'))
+            ->assertSee('Masuk dengan Google');
+
+        $this->get('/register')
+            ->assertStatus(200)
+            ->assertSee(route('auth.google'))
+            ->assertSee('Daftar Cepat dengan Google');
+    }
+
+    public function test_google_callback_creates_verified_user_with_profile_and_address(): void
+    {
+        $state = $this->extractEncryptedState('program');
+
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-new-001',
+            'name' => 'Ayu Lestari',
+            'email' => 'Ayu.Lestari@Example.com',
+            'avatar' => 'https://lh3.googleusercontent.com/ayu.jpg',
+        ]);
+
+        $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+
+        $response->assertRedirect('/dashboard');
+        $this->assertAuthenticated();
+
+        $user = User::where('email', 'ayu.lestari@example.com')->first();
+        $this->assertNotNull($user);
+        $this->assertSame('google-new-001', $user->google_id);
+        $this->assertSame('https://lh3.googleusercontent.com/ayu.jpg', $user->avatar);
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertNotNull($user->profile);
+        $this->assertNotNull($user->address);
+    }
+
+    public function test_google_callback_links_existing_user_without_overwriting_password_or_name(): void
+    {
+        $existingUser = User::factory()->create([
+            'name' => 'Budi Santoso Asli',
+            'email' => 'budi@example.com',
+            'password' => Hash::make('MyOriginalPassword123!'),
+            'email_verified_at' => null,
+        ]);
+
+        $state = $this->extractEncryptedState('program');
+
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-existing-999',
+            'name' => 'Budi Google Name',
+            'email' => 'budi@example.com',
+            'avatar' => 'https://lh3.googleusercontent.com/budi.jpg',
+        ]);
+
+        $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+
+        $response->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($existingUser);
+
+        $fresh = $existingUser->fresh();
+        $this->assertSame('Budi Santoso Asli', $fresh->name);
+        $this->assertTrue(Hash::check('MyOriginalPassword123!', $fresh->password));
+        $this->assertSame('google-existing-999', $fresh->google_id);
+        $this->assertNotNull($fresh->email_verified_at);
+        $this->assertNotNull($fresh->profile);
+        $this->assertNotNull($fresh->address);
+    }
+
+    public function test_google_callback_with_elearning_intent_issues_one_time_sso_token_with_full_programs(): void
+    {
+        Http::fake();
+
+        $user = User::factory()->create([
+            'name' => 'Citra Hijau',
+            'email' => 'citra@example.com',
+            'google_id' => 'google-citra-77',
+            'avatar' => 'https://lh3.googleusercontent.com/citra.jpg',
+        ]);
+
+        $program = Program::create([
+            'name' => 'Sekolah Lingkungan 2026',
+            'description' => 'Program pelatihan lingkungan',
+            'banner_path' => 'banners/sl2026.jpg',
+            'logo_path' => 'logos/sl2026.png',
+            'quota' => 100,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addMonths(3)->toDateString(),
+            'status' => 'published',
+        ]);
+
+        Registration::create([
+            'user_id' => $user->id,
+            'program_id' => $program->id,
+            'status' => 'passed',
+            'final_id_number' => 'IHI-2026-077',
+        ]);
+
+        $state = $this->extractEncryptedState('elearning');
+
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-citra-77',
+            'name' => 'Citra Hijau',
+            'email' => 'citra@example.com',
+            'avatar' => 'https://lh3.googleusercontent.com/citra.jpg',
+        ]);
+
+        $callbackResponse = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+        $callbackResponse->assertRedirect();
+
+        $redirectUrl = $callbackResponse->headers->get('Location');
+        $this->assertStringStartsWith(
+            config('services.lms.url') . '/sso/callback?token=',
+            $redirectUrl
+        );
+
+        parse_str(parse_url($redirectUrl, PHP_URL_QUERY) ?? '', $query);
+        $ssoToken = $query['token'] ?? '';
+        $this->assertSame(64, strlen($ssoToken));
+
+        // 1. Validasi pertama harus sukses dan mengembalikan payload identik dengan /api/auth/login
+        $validateResponse = $this->postJson('/api/sso/validate', [
+            'token' => $ssoToken,
+        ]);
+
+        $validateResponse->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonPath('data.user.id', $user->id)
+            ->assertJsonPath('data.user.name', 'Citra Hijau')
+            ->assertJsonPath('data.user.email', 'citra@example.com')
+            ->assertJsonPath('data.user.avatar', 'https://lh3.googleusercontent.com/citra.jpg')
+            ->assertJsonPath('data.programs.0.program_id', $program->id)
+            ->assertJsonPath('data.programs.0.program_name', 'Sekolah Lingkungan 2026')
+            ->assertJsonPath('data.programs.0.program_description', 'Program pelatihan lingkungan')
+            ->assertJsonPath('data.programs.0.banner_path', 'banners/sl2026.jpg')
+            ->assertJsonPath('data.programs.0.logo_path', 'logos/sl2026.png')
+            ->assertJsonPath('data.programs.0.nomor_induk', 'IHI-2026-077');
+
+        $sanctumToken = $validateResponse->json('data.token');
+        $this->assertNotEmpty($sanctumToken);
+
+        // 2. Token bersifat one-time: validasi ulang harus ditolak (401)
+        $this->postJson('/api/sso/validate', [
+            'token' => $ssoToken,
+        ])->assertStatus(401);
+
+        // 3. Sanctum token valid untuk sync dinamis di /api/user/programs
+        $this->withHeader('Authorization', 'Bearer ' . $sanctumToken)
+            ->getJson('/api/user/programs')
+            ->assertStatus(200)
+            ->assertJsonPath('data.0.program_id', $program->id)
+            ->assertJsonPath('data.0.nomor_induk', 'IHI-2026-077');
+    }
+
+    public function test_authenticated_user_can_jump_to_elearning_via_sso_route(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get(route('sso.elearning'));
+        $response->assertRedirect();
+
+        $redirectUrl = $response->headers->get('Location');
+        $this->assertStringStartsWith(
+            config('services.lms.url') . '/sso/callback?token=',
+            $redirectUrl
+        );
+
+        $fresh = $user->fresh();
+        $this->assertNotNull($fresh->sso_token);
+        $this->assertSame(64, strlen($fresh->sso_token));
+    }
+
+    public function test_blocked_user_is_rejected_from_google_login(): void
+    {
+        User::factory()->create([
+            'email' => 'blocked@example.com',
+            'is_blocked' => true,
+        ]);
+
+        $state = $this->extractEncryptedState('program');
+
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-blocked',
+            'name' => 'Blocked User',
+            'email' => 'blocked@example.com',
+        ]);
+
+        $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+
+        $response->assertRedirect(route('login'));
+        $response->assertSessionHas('error');
+        $this->assertGuest();
+    }
+}

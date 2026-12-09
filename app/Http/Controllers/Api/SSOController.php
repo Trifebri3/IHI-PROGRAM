@@ -4,99 +4,149 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\Registration;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SSOController extends Controller
 {
+    /**
+     * Buat one-time SSO token (berlaku 2 menit) untuk handoff ke E-Learning.
+     */
+    public static function issueOneTimeToken(User $user): string
+    {
+        $token = bin2hex(random_bytes(32));
 
+        $user->update([
+            'sso_token' => $token,
+            'sso_token_expires_at' => now()->addMinutes(2),
+        ]);
 
-public function loginApi(Request $request)
-{
-    // 1. Verifikasi API KEY dari LMS
-    if ($request->header('X-LMS-API-KEY') !== config('services.lms_api_key')) {
-        return response()->json(['message' => 'Unauthorized'], 403);
+        return $token;
     }
 
-    // 2. Cek kredensial user
-    if (Auth::attempt($request->only('email', 'password'))) {
+    /**
+     * GET /sso/elearning (Web Route, middleware: auth)
+     * Redirect langsung peserta yang sudah login di Portal Program ke E-Learning secara otomatis.
+     */
+    public function redirectToElearning(Request $request)
+    {
         $user = Auth::user();
-        
-        // 3. Ambil data program (mengambil relasi dari tabel Registrations)
-        $programs = \App\Models\Registration::where('user_id', $user->id)
-            ->where('status', 'passed')
-            ->with('program')
-            ->get();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->is_blocked) {
+            return redirect()->route('dashboard')->with('error', 'Akun Anda sedang ditangguhkan oleh admin.');
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $lmsUrl = rtrim(config('services.lms.url', 'https://e-learning.instituthijauindonesia.or.id'), '/');
+
+        return redirect()->away($lmsUrl . '/sso/callback?token=' . urlencode($token));
+    }
+
+    /**
+     * POST /api/sso/login (Legacy API Key login)
+     */
+    public function loginApi(Request $request)
+    {
+        if ($request->header('X-LMS-API-KEY') !== config('services.lms_api_key')) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        if (Auth::attempt($request->only('email', 'password'))) {
+            $user = Auth::user();
+
+            if ($user->is_blocked) {
+                return response()->json(['message' => 'Akun diblokir'], 403);
+            }
+
+            $payload = AuthController::buildLmsAuthPayload($user);
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $payload,
+                'user' => $payload['user'],
+                'programs' => $payload['programs'],
+            ]);
+        }
+
+        return response()->json(['message' => 'Login gagal'], 401);
+    }
+
+    /**
+     * POST /api/sso/generate-token (Sanctum)
+     */
+    public function generateToken(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->is_blocked) {
+            return response()->json(['status' => 'error', 'message' => 'Akun diblokir'], 403);
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $lmsUrl = rtrim(config('services.lms.url', 'https://e-learning.instituthijauindonesia.or.id'), '/');
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
-            'programs' => $programs->map(fn($p) => [
-                'program_id' => $p->program_id,
-                'nomor_induk' => $p->final_id_number,
-                'program_name' => $p->program->name
-            ])
+            'status' => 'success',
+            'token' => $token,
+            'redirect_url' => $lmsUrl . '/sso/callback?token=' . urlencode($token),
         ]);
     }
 
-    return response()->json(['message' => 'Login gagal'], 401);
-}
+    /**
+     * POST /api/sso/validate
+     * Validasi one-time token SSO dari E-Learning dan kembalikan payload lengkap
+     * (Sanctum token, user profile, dan daftar program lulus) yang 100% sama dengan /api/auth/login.
+     */
+    public function validateToken(Request $request)
+    {
+        $request->validate([
+            'token' => 'required|string|size:64',
+        ]);
 
-// app/Http/Controllers/Api/SSOController.php
-
-public function generateToken(Request $request)
-{
-    $user = $request->user();
-
-    // Generate token unik
-    $token = bin2hex(random_bytes(32));
-
-    $user->update([
-        'sso_token' => $token,
-        'sso_token_expires_at' => now()->addMinutes(2) // Token hanya berlaku 2 menit
-    ]);
-
-    return response()->json([
-        'token' => $token,
-        'redirect_url' => config('app.lms_url') . '/sso/auth?token=' . $token
-    ]);
-}
-
-public function validateToken(Request $request)
-{
-    // 1. Validasi Input
-    $request->validate(['token' => 'required']);
-
-    // 2. Cari user dan pastikan token masih valid (belum expired)
-    $user = User::where('sso_token', $request->token)
+        $user = DB::transaction(function () use ($request) {
+            $foundUser = User::where('sso_token', $request->token)
                 ->where('sso_token_expires_at', '>', now())
+                ->lockForUpdate()
                 ->first();
 
-    // 3. Jika token tidak ditemukan atau expired
-    if (!$user) {
-        return response()->json(['message' => 'Token invalid or expired'], 401);
+            if (!$foundUser) {
+                return null;
+            }
+
+            // One-time usage: segera hapus token agar tidak bisa dipakai ulang
+            $foundUser->update([
+                'sso_token' => null,
+                'sso_token_expires_at' => null,
+            ]);
+
+            return $foundUser;
+        });
+
+        if (!$user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Token SSO tidak valid atau telah kedaluwarsa.',
+            ], 401);
+        }
+
+        if ($user->is_blocked) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akun Anda sedang ditangguhkan oleh admin.',
+            ], 403);
+        }
+
+        $payload = AuthController::buildLmsAuthPayload($user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Login SSO berhasil',
+            'data' => $payload,
+        ], 200);
     }
-
-    // 4. Ambil data program yang sudah 'passed'
-    $programs = Registration::where('user_id', $user->id)
-        ->where('status', 'passed')
-        ->with('program')
-        ->get()
-        ->map(fn($reg) => [
-            'program_id'    => $reg->program_id,
-            'program_name'  => $reg->program->name,
-            'nomor_induk'   => $reg->final_id_number,
-        ]);
-
-    // 5. One-time usage: Hapus token agar tidak bisa dipakai ulang
-    $user->update(['sso_token' => null, 'sso_token_expires_at' => null]);
-
-    return response()->json([
-        'user' => $user->only(['id', 'name', 'email']),
-        'programs' => $programs
-    ]);
-}
 }

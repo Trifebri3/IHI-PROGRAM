@@ -12,6 +12,61 @@ use Illuminate\Support\Facades\Validator;
 class AuthController extends Controller
 {
     /**
+     * Resolve avatar URL (prioritaskan foto profil lokal jika sudah diunggah, fallback ke avatar Google).
+     */
+    public static function resolveAvatarUrl(User $user): ?string
+    {
+        $user->loadMissing('profile');
+
+        if ($user->profile && !empty($user->profile->profile_photo_path)) {
+            return url('storage/' . ltrim($user->profile->profile_photo_path, '/'));
+        }
+
+        return $user->avatar ?: null;
+    }
+
+    /**
+     * Ambil daftar program yang berstatus 'passed' dengan format standar LMS.
+     */
+    public static function getPassedPrograms(int $userId)
+    {
+        return DB::table('registrations')
+            ->join('programs', 'registrations.program_id', '=', 'programs.id')
+            ->where('registrations.user_id', $userId)
+            ->where('registrations.status', 'passed')
+            ->select(
+                'programs.id as program_id',
+                'programs.name as program_name',
+                'programs.description as program_description',
+                'programs.banner_path',
+                'programs.logo_path',
+                'registrations.final_id_number as nomor_induk'
+            )
+            ->get();
+    }
+
+    /**
+     * Susun payload autentikasi standar LMS (token Sanctum, profil user, dan daftar program).
+     * Dipakai bersama oleh login email/password dan SSO/Google agar data 100% sinkron.
+     */
+    public static function buildLmsAuthPayload(User $user): array
+    {
+        $myPrograms = self::getPassedPrograms($user->id);
+        $token = $user->createToken('lms_access_token')->plainTextToken;
+
+        return [
+            'token' => $token,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => self::resolveAvatarUrl($user),
+            ],
+            'programs' => $myPrograms,
+        ];
+    }
+
+    /**
      * POST /api/auth/login
      * Validasi kredensial dan kirimkan token Sanctum beserta data akses program
      */
@@ -32,7 +87,7 @@ class AuthController extends Controller
         }
 
         // 2. Cari User Berdasarkan Email
-        $user = User::where('email', $request->email)->first();
+        $user = User::where('email', strtolower(trim($request->email)))->first();
 
         // 3. Verifikasi Password
         if (!$user || !Hash::check($request->password, $user->password)) {
@@ -42,41 +97,19 @@ class AuthController extends Controller
             ], 401);
         }
 
-        // 4. Ambil Data Program yang Berstatus Lulus/Aktif ('passed')
-// 4. Ambil Data Program yang Berstatus Lulus/Aktif ('passed')
-        $myPrograms = DB::table('registrations')
-            ->join('programs', 'registrations.program_id', '=', 'programs.id')
-            ->where('registrations.user_id', $user->id)
-            ->where('registrations.status', 'passed') // Hanya program yang lolos seleksi
-            ->select(
-                'programs.id as program_id', 
-                'programs.name as program_name', 
-                // --- TAMBAHKAN 3 BARIS INI ---
-                'programs.description as program_description', 
-                'programs.banner_path', 
-                'programs.logo_path', 
-                // -----------------------------
-                'registrations.final_id_number as nomor_induk'
-            )
-            ->get();
+        // 4. Pastikan akun tidak diblokir
+        if ($user->is_blocked) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akun Anda sedang ditangguhkan oleh admin. Silakan hubungi pihak penyelenggara.'
+            ], 403);
+        }
 
-        // 5. Generate Token Sanctum untuk Akses LMS
-        $token = $user->createToken('lms_access_token')->plainTextToken;
-
-        // 6. Response Payload
+        // 5. Response Payload terstandarisasi
         return response()->json([
             'status' => 'success',
             'message' => 'Login berhasil',
-            'data' => [
-                'token' => $token,
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'avatar' => $user->avatar,
-                ],
-                'programs' => $myPrograms
-            ]
+            'data' => self::buildLmsAuthPayload($user),
         ], 200);
     }
 
@@ -86,9 +119,13 @@ class AuthController extends Controller
      */
     public function me(Request $request)
     {
+        $user = $request->user();
+        $userData = $user->toArray();
+        $userData['avatar'] = self::resolveAvatarUrl($user);
+
         return response()->json([
             'status' => 'success',
-            'data' => $request->user()
+            'data' => $userData
         ], 200);
     }
 
@@ -100,25 +137,12 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        $programs = DB::table('registrations')
-            ->join('programs', 'registrations.program_id', '=', 'programs.id')
-            ->where('registrations.user_id', $user->id)
-            ->where('registrations.status', 'passed')
-            ->select(
-                'programs.id as program_id', 
-                'programs.name as program_name', 
-                'programs.description as program_description', // Tambahan
-                'programs.banner_path', // Tambahan
-                'programs.logo_path', // Tambahan
-                'registrations.final_id_number as nomor_induk'
-            )
-            ->get();
-
         return response()->json([
             'status' => 'success',
-            'data' => $programs
+            'data' => self::getPassedPrograms($user->id)
         ], 200);
     }
+
     /**
      * GET /api/programs
      * Mengambil semua daftar program untuk keperluan referensi LMS
@@ -135,7 +159,7 @@ class AuthController extends Controller
             'data' => $programs
         ], 200);
     }
-    
+
     /**
      * GET /api/programs/{id}/participants
      * Mengirim daftar peserta yang lulus di suatu program ke LMS
@@ -144,58 +168,35 @@ class AuthController extends Controller
     {
         $participants = DB::table('registrations')
             ->join('users', 'registrations.user_id', '=', 'users.id')
+            ->leftJoin('user_profiles', 'users.id', '=', 'user_profiles.user_id')
             ->where('registrations.program_id', $id)
             ->where('registrations.status', 'passed')
-            ->select('users.id', 'users.name', 'registrations.final_id_number as nip')
-            ->get();
+            ->select(
+                'users.id',
+                'users.name',
+                'users.email',
+                'users.avatar',
+                'user_profiles.profile_photo_path',
+                'registrations.final_id_number as nip'
+            )
+            ->get()
+            ->map(function ($row) {
+                $avatar = !empty($row->profile_photo_path)
+                    ? url('storage/' . ltrim($row->profile_photo_path, '/'))
+                    : ($row->avatar ?: null);
+
+                return [
+                    'id' => $row->id,
+                    'name' => $row->name,
+                    'email' => $row->email,
+                    'nip' => $row->nip,
+                    'avatar' => $avatar,
+                ];
+            });
 
         return response()->json([
             'status' => 'success',
             'data' => $participants
         ], 200);
     }
-    
-    // Tambahkan di App\Http\Controllers\API\AuthController
-public function loginViaGoogle(Request $request)
-{
-    // Validasi bahwa email sudah ada di database (karena Google Callback sudah menyimpannya)
-    $user = User::where('email', $request->email)->first();
-
-    if (!$user) {
-        return response()->json(['status' => 'error', 'message' => 'User tidak ditemukan'], 404);
-    }
-
-    // Ambil program seperti fungsi login biasa (Disamakan field-nya)
-    $myPrograms = DB::table('registrations')
-        ->join('programs', 'registrations.program_id', '=', 'programs.id')
-        ->where('registrations.user_id', $user->id)
-        ->where('registrations.status', 'passed')
-        ->select([
-            'programs.id as program_id', 
-            'programs.name as program_name', 
-            'programs.description as program_description', // SINKRONISASI
-            'programs.banner_path',                          // SINKRONISASI
-            'programs.logo_path',                            // SINKRONISASI
-            'registrations.final_id_number as nomor_induk'   // Ini yang final_id_number!
-        ])
-        ->get();
-
-    // Generate Token
-    $token = $user->createToken('lms_access_token')->plainTextToken;
-
-    return response()->json([
-        'status' => 'success',
-        'data' => [
-            'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'avatar' => $user->avatar,
-            ],
-            'programs' => $myPrograms
-        ]
-    ]);
-}
-    
 }

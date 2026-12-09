@@ -76,7 +76,14 @@
                         <input type="text" name="name" value="{{ $user->name }}" class="w-full p-2 border rounded-xl text-sm">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-500 uppercase">Email</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase">Email</label>
+                            @if($user->google_id)
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    Terhubung dengan Google
+                                </span>
+                            @endif
+                        </div>
                         <input type="email" name="email" value="{{ $user->email }}" class="w-full p-2 border rounded-xl text-sm">
                     </div>
                 </div>

@@ -601,9 +601,15 @@ Route::middleware(['auth'])->prefix('superadmin')->group(function () {
     Route::post('/verifications/{id}/reject', [AdminVerificationController::class, 'reject'])->name('superadmin.verifications.reject');
 });
 use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\Api\SSOController;
 
 Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');
-Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
+Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('auth.google.redirect');
+Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/sso/elearning', [SSOController::class, 'redirectToElearning'])->name('sso.elearning');
+});
 
 
 use App\Http\Controllers\SuperAdmin\AnnouncementController;
@@ -657,8 +663,7 @@ Route::get('/clear-route-darurat', function () {
     
 
 
-Route::get('/auth/google/redirect', [GoogleController::class, 'redirect']);
-Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
+
 
 
     

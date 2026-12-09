@@ -29,7 +29,7 @@ Route::get('/user', function (Request $request) {
 
 use App\Http\Controllers\Api\SSOController;
 
-Route::post('/sso/validate', [SSOController::class, 'validateToken']);
+Route::post('/sso/validate', [SSOController::class, 'validateToken'])->middleware('throttle:30,1');
 
 // Tambahan: Endpoint untuk LMS meminta token sebelum redirect
 Route::post('/sso/generate-token', [SSOController::class, 'generateToken'])

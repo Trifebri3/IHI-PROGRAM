@@ -2,61 +2,215 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\Api\SSOController;
 use App\Http\Controllers\Controller;
-use Laravel\Socialite\Facades\Socialite;
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Laravel\Socialite\Facades\Socialite;
 
 class GoogleController extends Controller
 {
-    public function redirect()
+    /**
+     * Arahkan user ke halaman OAuth Google.
+     * Mendukung parameter ?intended=elearning agar user yang masuk lewat E-Learning
+     * otomatis diarahkan kembali ke E-Learning dengan sesi SSO penuh.
+     */
+    public function redirect(Request $request)
     {
-        return Socialite::driver('google')->redirect();
+        $intended = $request->query('intended') === 'elearning' ? 'elearning' : 'program';
+
+        $statePayload = Crypt::encryptString(json_encode([
+            'intended' => $intended,
+            'nonce' => Str::random(16),
+            'expires_at' => now()->addMinutes(10)->timestamp,
+        ]));
+
+        return Socialite::driver('google')
+            ->stateless()
+            ->with([
+                'state' => $statePayload,
+                'prompt' => 'select_account',
+            ])
+            ->redirect();
     }
 
-    public function callback()
+    /**
+     * Callback dari Google OAuth.
+     * - Jika akun sudah ada (via google_id atau email): tautkan Google tanpa menimpa password/nama.
+     * - Jika akun baru: buat akun lengkap (email_verified_at, profile, address) seperti registrasi normal.
+     * - Login ke Portal Program, lalu jika intended=elearning, terbitkan one-time SSO token ke E-Learning.
+     */
+    public function callback(Request $request)
     {
+        $intended = 'program';
+        $lmsUrl = rtrim(config('services.lms.url', 'https://e-learning.instituthijauindonesia.or.id'), '/');
+
+        // 1. Validasi & decode state OAuth terenkripsi
+        $rawState = $request->query('state');
+        if (!empty($rawState)) {
+            try {
+                $decoded = json_decode(Crypt::decryptString($rawState), true);
+                if (!is_array($decoded) || ($decoded['expires_at'] ?? 0) < now()->timestamp) {
+                    return $this->failedRedirect('program', $lmsUrl, 'Sesi login Google telah kedaluwarsa. Silakan coba lagi.');
+                }
+                if (($decoded['intended'] ?? 'program') === 'elearning') {
+                    $intended = 'elearning';
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Google OAuth invalid state: ' . $e->getMessage());
+                return $this->failedRedirect('program', $lmsUrl, 'Sesi login Google tidak valid. Silakan ulangi proses login.');
+            }
+        }
+
+        // Jika user membatalkan login di layar Google
+        if ($request->has('error')) {
+            return $this->failedRedirect($intended, $lmsUrl, 'Login dengan Google dibatalkan.');
+        }
+
         try {
             $googleUser = Socialite::driver('google')->stateless()->user();
-            
-            // 1. Simpan/Update User di Database Master
-            $user = User::updateOrCreate([
-                'email' => $googleUser->getEmail(),
-            ], [
-                'name' => $googleUser->getName(),
-                'google_id' => $googleUser->getId(),
-                'avatar' => $googleUser->getAvatar(),
-                'password' => Hash::make(uniqid()), // Random password
+
+            $email = strtolower(trim((string) $googleUser->getEmail()));
+            $googleId = (string) $googleUser->getId();
+            $googleName = trim((string) $googleUser->getName());
+            $googleAvatar = $googleUser->getAvatar();
+
+            if (empty($email)) {
+                return $this->failedRedirect($intended, $lmsUrl, 'Akun Google Anda tidak menyediakan alamat email yang valid.');
+            }
+
+            // 2. Cari user yang sudah ada berdasarkan google_id atau email
+            $user = User::where('google_id', $googleId)
+                ->orWhereRaw('LOWER(email) = ?', [$email])
+                ->first();
+
+            if ($user) {
+                if ($user->is_blocked) {
+                    return $this->failedRedirect(
+                        $intended,
+                        $lmsUrl,
+                        'Akun Anda telah ditangguhkan/diblokir oleh admin program. Silakan hubungi pihak penyelenggara.',
+                        'account_blocked'
+                    );
+                }
+
+                // Tautkan akun Google TANPA menimpa password atau nama yang sudah ada
+                DB::transaction(function () use ($user, $googleId, $googleAvatar) {
+                    $dirty = false;
+
+                    if (empty($user->google_id)) {
+                        $user->google_id = $googleId;
+                        $dirty = true;
+                    }
+
+                    if (!empty($googleAvatar) && (empty($user->avatar) || str_starts_with($user->avatar, 'https://lh3.googleusercontent.com'))) {
+                        $user->avatar = $googleAvatar;
+                        $dirty = true;
+                    }
+
+                    if ($user->email_verified_at === null) {
+                        $user->email_verified_at = now();
+                        $dirty = true;
+                    }
+
+                    if ($dirty) {
+                        $user->save();
+                    }
+
+                    // Pastikan relasi profile & address tersedia agar tidak null pointer di view/middleware
+                    $user->profile()->firstOrCreate(
+                        ['user_id' => $user->id],
+                        ['profile_photo_path' => null]
+                    );
+
+                    $user->address()->firstOrCreate(
+                        ['user_id' => $user->id],
+                        [
+                            'negara' => '-',
+                            'provinsi' => '-',
+                            'kabupaten' => '-',
+                            'kecamatan' => '-',
+                            'desa' => '-',
+                            'kampung' => '-',
+                            'detail_alamat' => '-',
+                        ]
+                    );
+                });
+            } else {
+                // 3. Buat akun baru yang konsisten 100% dengan registrasi reguler
+                $user = DB::transaction(function () use ($email, $googleId, $googleName, $googleAvatar) {
+                    $newUser = User::create([
+                        'name' => $googleName !== '' ? $googleName : explode('@', $email)[0],
+                        'email' => $email,
+                        'google_id' => $googleId,
+                        'avatar' => $googleAvatar,
+                        'password' => Hash::make(Str::random(32)),
+                    ]);
+
+                    // Email dari Google sudah terverifikasi
+                    $newUser->email_verified_at = now();
+                    $newUser->save();
+
+                    $newUser->profile()->create([
+                        'profile_photo_path' => null,
+                    ]);
+
+                    $newUser->address()->create([
+                        'negara' => '-',
+                        'provinsi' => '-',
+                        'kabupaten' => '-',
+                        'kecamatan' => '-',
+                        'desa' => '-',
+                        'kampung' => '-',
+                        'detail_alamat' => '-',
+                    ]);
+
+                    return $newUser;
+                });
+            }
+
+            // 4. Login user ke Portal Program
+            Auth::login($user, true);
+            $request->session()->regenerate();
+
+            // 5. Jika login berasal dari E-Learning, terbitkan one-time SSO token & redirect ke E-Learning
+            if ($intended === 'elearning') {
+                $ssoToken = SSOController::issueOneTimeToken($user);
+                return redirect()->away($lmsUrl . '/sso/callback?token=' . urlencode($ssoToken));
+            }
+
+            // 6. Jika login/registrasi berasal dari Portal Program, masuk ke dashboard
+            // (Middleware biodata, identity-gate, dan terms otomatis mengarahkan user baru untuk melengkapi data)
+            return redirect()->intended(route('dashboard', absolute: false));
+
+        } catch (\Throwable $e) {
+            Log::error('Google Login Error: ' . $e->getMessage(), [
+                'exception' => get_class($e),
             ]);
 
-            // 2. Ambil data program (Reuse logic dari AuthController)
-            $myPrograms = DB::table('registrations')
-                ->join('programs', 'registrations.program_id', '=', 'programs.id')
-                ->where('registrations.user_id', $user->id)
-                ->where('registrations.status', 'passed')
-                ->select(
-                    'programs.id as program_id', 
-                    'programs.name as program_name', 
-                    'programs.description as program_description',
-                    'programs.banner_path', 
-                    'programs.logo_path', 
-                    'registrations.final_id_number as nomor_induk'
-                )
-                ->get();
-
-            // 3. Generate Sanctum Token untuk LMS
-            $token = $user->createToken('lms_access_token')->plainTextToken;
-
-            // 4. Kirim balik data ke Frontend LMS (Redirect dengan parameter atau via API)
-            // Opsi: Redirect ke dashboard LMS dengan membawa token (bisa via query param atau redirect sementara)
-            // Contoh redirect ke frontend dengan token:
-            return redirect(env('LMS_FRONTEND_URL') . '/auth/callback?token=' . $token . '&user=' . urlencode(json_encode($user)));
-
-        } catch (\Exception $e) {
-            \Log::error('Google Login Error: ' . $e->getMessage());
-            return redirect(env('LMS_FRONTEND_URL') . '/login?error=google_failed');
+            return $this->failedRedirect(
+                $intended,
+                $lmsUrl,
+                'Gagal masuk dengan akun Google. Silakan coba lagi beberapa saat lagi.'
+            );
         }
+    }
+
+    /**
+     * Helper redirect error sesuai asal permintaan (Program atau E-Learning).
+     */
+    private function failedRedirect(string $intended, string $lmsUrl, string $message, string $errorCode = 'google_failed')
+    {
+        if ($intended === 'elearning') {
+            return redirect()->away($lmsUrl . '/?error=' . urlencode($errorCode));
+        }
+
+        return redirect()->route('login')->with('error', $message);
     }
 }

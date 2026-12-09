@@ -145,7 +145,7 @@
 
     <ul class="space-y-1">
         <li>
-            <a href="https://e-learning.instituthijauindonesia.or.id/"
+            <a href="{{ route('sso.elearning') }}"
                target="_blank"
                class="flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl text-slate-700 hover:text-emerald-700 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 transition-all duration-200 group justify-between">
                 

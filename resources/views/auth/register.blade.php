@@ -381,9 +381,32 @@
         }
     </style>
 
-    <div class="mb-8 text-center">
+    <div class="mb-6 text-center">
         <h2 class="text-2xl font-bold text-gray-900">Registrasi Akun IHI</h2>
         <p class="text-gray-500 text-sm mt-1">Bergabunglah dengan ekosistem pendidikan hijau kami</p>
+    </div>
+
+    @if (session('error'))
+        <div class="mb-5 text-sm font-medium text-red-700 bg-red-50 p-3 rounded-xl border-l-4 border-red-500">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    <div class="mb-6">
+        <a href="{{ route('auth.google') }}"
+           class="flex w-full items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 font-semibold text-gray-700 shadow-sm hover:border-green-300 hover:bg-green-50/40 hover:text-gray-900 transition-all duration-200">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.51 5.51 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+                <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+                <path fill="#FBBC05" d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.99-3.1z"/>
+                <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l3.99 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+            </svg>
+            <span>Daftar Cepat dengan Google</span>
+        </a>
+        <div class="relative mt-6">
+            <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-200"></div></div>
+            <div class="relative flex justify-center text-xs"><span class="bg-white px-4 text-gray-400">Atau daftar dengan formulir email</span></div>
+        </div>
     </div>
 
     <form method="POST" action="{{ route('register') }}" id="registerForm" enctype="multipart/form-data">

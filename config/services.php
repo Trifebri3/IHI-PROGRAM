@@ -27,6 +27,7 @@ return [
 
 
 'lms' => [
+    'url' => rtrim(env('LMS_URL', env('LMS_FRONTEND_URL', 'https://e-learning.instituthijauindonesia.or.id')), '/'),
     'sync_url' => env('LMS_SYNC_URL'),
     'integration_key' => env('LMS_INTEGRATION_KEY'),
 ],
