@@ -59,11 +59,13 @@
                 @forelse($myPrograms as $reg)
                     <div class="group bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs flex items-center justify-between gap-4 {{ $reg->status !== 'passed' ? 'bg-slate-50/55 opacity-65' : 'hover:border-emerald-500/30' }} transition-all">
                         <div class="flex items-center gap-4 min-w-0">
-                            <div class="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100 {{ $reg->status !== 'passed' ? 'grayscale' : '' }}">
-                                @if($reg->program->banner_path)
-                                    <img src="{{ asset('storage/' . $reg->program->banner_path) }}" class="w-full h-full object-cover">
+                            <div class="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-white border border-slate-100 p-1 flex items-center justify-center {{ $reg->status !== 'passed' ? 'grayscale' : '' }}">
+                                @if($reg->program->logo_path)
+                                    <img src="{{ asset('storage/' . $reg->program->logo_path) }}" alt="{{ $reg->program->name }}" class="w-full h-full object-contain rounded-lg">
+                                @elseif($reg->program->banner_path)
+                                    <img src="{{ asset('storage/' . $reg->program->banner_path) }}" alt="{{ $reg->program->name }}" class="w-full h-full object-cover rounded-lg">
                                 @else
-                                    <div class="w-full h-full bg-gradient-to-br from-emerald-600 to-teal-800 flex items-center justify-center text-white/20 font-black text-xs">PRG</div>
+                                    <div class="w-full h-full rounded-lg bg-gradient-to-br from-emerald-600 to-teal-800 flex items-center justify-center text-white font-black text-xs uppercase">{{ substr($reg->program->name, 0, 2) }}</div>
                                 @endif
                             </div>
                             <div class="min-w-0">

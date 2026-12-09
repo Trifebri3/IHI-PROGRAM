@@ -55,7 +55,7 @@ class AdminProgramController extends Controller
         'end_date' => 'required|date|after_or_equal:start_date',
         'status' => 'required|in:draft,published',
         'logo' => 'nullable|image|max:2048',
-        'banner' => 'nullable|image|max:2048',
+        'banner' => 'nullable|image|max:3072',
         'selected_admin_id' => [
             'required',
             'exists:users,id',
@@ -130,7 +130,7 @@ class AdminProgramController extends Controller
             'end_date' => 'required|date|after_or_equal:start_date',
             'status' => 'required|in:draft,published',
             'logo' => 'nullable|image|max:2048',
-            'banner' => 'nullable|image|max:2048',
+            'banner' => 'nullable|image|max:3072',
             'selected_admin_id' => [
             'required',
             'exists:users,id',

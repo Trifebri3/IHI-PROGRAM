@@ -350,81 +350,115 @@
                 </p>
             </div>
 
-            <!-- 1. PINNED PROGRAM (Featured Spotlight Card) -->
+            <!-- 1. PINNED PROGRAM (Featured Spotlight Card — Exact 3:1 Wide Banner) -->
             @if($pinnedProgram)
                 <div class="space-y-4 text-left">
-                    <span class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-605 flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
-                        <span>Sorotan Utama Program Kerja</span>
-                    </span>
-                    
-                    <div class="bg-white rounded-3xl p-6 sm:p-8 border border-emerald-500/30 pinned-glow shadow-md transition-all flex flex-col lg:flex-row gap-8 items-stretch group overflow-hidden">
-                        <!-- Left Details Content -->
-                        <div class="flex-1 flex flex-col justify-between space-y-6 text-left">
-                            <div class="space-y-4">
-                                <div class="flex flex-wrap items-center gap-3">
-                                    <div class="w-12 h-12 rounded-xl bg-slate-50 border flex items-center justify-center overflow-hidden shrink-0">
+                    <div class="flex items-center justify-between">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-600">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
+                            <span>Sorotan Utama Program Kerja</span>
+                        </span>
+                    </div>
+
+                    <div class="bg-white rounded-[2rem] border border-emerald-500/25 pinned-glow shadow-[0_20px_50px_-20px_rgba(16,185,129,0.18)] hover:shadow-[0_24px_60px_-20px_rgba(16,185,129,0.26)] transition-all duration-300 group overflow-hidden">
+                        <!-- Full-Width 3:1 Hero Banner (1200 x 400 px — Utuh Tanpa Terpotong) -->
+                        @if($pinnedProgram->banner_path)
+                            <div class="relative w-full overflow-hidden bg-slate-100 border-b border-slate-100" style="aspect-ratio: 3 / 1;">
+                                <img src="{{ asset('storage/'.$pinnedProgram->banner_path) }}"
+                                     alt="Banner {{ $pinnedProgram->name }}"
+                                     class="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]">
+                                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-slate-950/10 pointer-events-none"></div>
+
+                                <!-- Floating Status Badges -->
+                                <div class="absolute top-3 left-3 sm:top-5 sm:left-6 flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/95 backdrop-blur-md text-emerald-800 shadow-sm border border-white/60">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                        Seleksi Aktif
+                                    </span>
+                                    <span class="hidden sm:inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-900/75 backdrop-blur-md text-amber-300 border border-white/15">
+                                        ★ Program Unggulan
+                                    </span>
+                                </div>
+                            </div>
+                        @endif
+
+                        <!-- Elegant Card Body -->
+                        <div class="p-6 sm:p-8 lg:p-9 space-y-6">
+                            <!-- Header Row: Logo + Title + Desktop CTA -->
+                            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                                <div class="flex items-start sm:items-center gap-4 min-w-0">
+                                    <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-slate-200/80 shadow-sm p-1.5 flex items-center justify-center overflow-hidden shrink-0">
                                         @if($pinnedProgram->logo_path)
-                                            <img src="{{ asset('storage/'.$pinnedProgram->logo_path) }}" class="w-full h-full object-cover">
+                                            <img src="{{ asset('storage/'.$pinnedProgram->logo_path) }}" alt="Logo {{ $pinnedProgram->name }}" class="w-full h-full object-contain rounded-xl">
                                         @else
-                                            <span class="font-bold text-emerald-700 font-mono text-sm uppercase">{{ substr($pinnedProgram->name, 0, 2) }}</span>
+                                            <span class="font-black text-emerald-700 font-mono text-base uppercase">{{ substr($pinnedProgram->name, 0, 2) }}</span>
                                         @endif
                                     </div>
-                                    <div class="space-y-0.5">
-                                        <h3 class="text-lg font-black text-slate-900 uppercase tracking-tight group-hover:text-emerald-600 transition-colors">{{ $pinnedProgram->name }}</h3>
-                                        <span class="inline-block px-2 py-0.5 rounded text-[8px] font-black uppercase bg-emerald-100 text-emerald-805 border border-emerald-200">SELEKSI AKTIF</span>
+                                    <div class="space-y-1.5 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tight leading-tight group-hover:text-emerald-700 transition-colors">
+                                                {{ $pinnedProgram->name }}
+                                            </h3>
+                                            @if(!$pinnedProgram->banner_path)
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                                    Seleksi Aktif
+                                                </span>
+                                            @endif
+                                        </div>
+                                        <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                            Institut Hijau Indonesia &bull; Pendaftaran Resmi
+                                        </p>
                                     </div>
                                 </div>
-                                <p class="text-xs sm:text-sm text-slate-550 leading-relaxed font-medium">
-                                    {{ $pinnedProgram->description ?? 'Tidak ada ringkasan deskripsi program.' }}
-                                </p>
+
+                                <a href="{{ route('program.apply', $pinnedProgram->id) }}"
+                                   class="inline-flex items-center justify-center gap-2 w-full lg:w-auto px-7 py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 active:scale-[0.98] text-white font-extrabold text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-600/20 hover:shadow-emerald-600/30 transition-all shrink-0">
+                                    <span>Ikuti Seleksi Utama</span>
+                                    <svg class="w-4 h-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                                    </svg>
+                                </a>
                             </div>
 
-                            <!-- Meta Grid info -->
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                                <div class="flex items-center gap-2.5">
-                                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            <!-- Description -->
+                            <p class="text-sm sm:text-[15px] text-slate-600 leading-relaxed font-normal max-w-4xl">
+                                {{ $pinnedProgram->description ?? 'Tidak ada ringkasan deskripsi program.' }}
+                            </p>
+
+                            <!-- Refined Meta Grid -->
+                            <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/70 bg-slate-50/80 rounded-2xl border border-slate-200/60 overflow-hidden">
+                                <div class="flex items-center gap-3.5 p-4 sm:px-5">
+                                    <div class="w-10 h-10 rounded-xl bg-white border border-emerald-100 text-emerald-600 flex items-center justify-center shadow-2xs shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                     </div>
                                     <div class="space-y-0.5 text-left">
-                                        <span class="block text-[8px] font-extrabold uppercase text-slate-400">Kuota Program</span>
-                                        <span class="block text-xs font-bold text-slate-700">{{ $pinnedProgram->quota ?? 'Unlimited' }} Peserta</span>
+                                        <span class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Kuota Program</span>
+                                        <span class="block text-sm font-extrabold text-slate-800">{{ $pinnedProgram->quota ?? 'Unlimited' }} Peserta</span>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-2.5">
-                                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <div class="flex items-center gap-3.5 p-4 sm:px-5">
+                                    <div class="w-10 h-10 rounded-xl bg-white border border-emerald-100 text-emerald-600 flex items-center justify-center shadow-2xs shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                     </div>
                                     <div class="space-y-0.5 text-left">
-                                        <span class="block text-[8px] font-extrabold uppercase text-slate-400">Jadwal Kelas</span>
-                                        <span class="block text-[10px] font-bold text-slate-700 leading-tight">
-                                            {{ $pinnedProgram->start_date ? $pinnedProgram->start_date->format('d M') : '' }} - {{ $pinnedProgram->end_date ? $pinnedProgram->end_date->format('d M Y') : '' }}
+                                        <span class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Jadwal Kelas</span>
+                                        <span class="block text-sm font-extrabold text-slate-800 leading-tight">
+                                            {{ $pinnedProgram->start_date ? $pinnedProgram->start_date->format('d M') : '' }} – {{ $pinnedProgram->end_date ? $pinnedProgram->end_date->format('d M Y') : '' }}
                                         </span>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-2.5">
-                                    <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg shrink-0">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                <div class="flex items-center gap-3.5 p-4 sm:px-5">
+                                    <div class="w-10 h-10 rounded-xl bg-white border border-emerald-100 text-emerald-600 flex items-center justify-center shadow-2xs shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                                     </div>
                                     <div class="space-y-0.5 text-left">
-                                        <span class="block text-[8px] font-extrabold uppercase text-slate-400">Verifikasi Profil</span>
-                                        <span class="block text-xs font-bold text-slate-700">Terbuka Umum</span>
+                                        <span class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Verifikasi Profil</span>
+                                        <span class="block text-sm font-extrabold text-slate-800">Terbuka Umum</span>
                                     </div>
                                 </div>
                             </div>
-
-                            <a href="{{ route('program.apply', $pinnedProgram->id) }}" class="w-full sm:w-fit px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl shadow-md shadow-emerald-100 transition-all text-center">
-                                Ikuti Seleksi Utama &rarr;
-                            </a>
                         </div>
-
-                        <!-- Right Banner Image -->
-                        @if($pinnedProgram->banner_path)
-                            <div class="w-full lg:w-[400px] h-60 lg:h-auto rounded-2xl overflow-hidden bg-slate-50 border relative shrink-0">
-                                <img src="{{ asset('storage/'.$pinnedProgram->banner_path) }}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
-                                <div class="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent"></div>
-                            </div>
-                        @endif
                     </div>
                 </div>
             @endif
@@ -470,10 +504,10 @@
                                         </div>
                                         <span class="px-2 py-0.5 rounded text-[7px] font-extrabold uppercase bg-emerald-50 text-emerald-700 border border-emerald-250">BUKA</span>
                                     </div>
-                                    <!-- Banner Image -->
+                                    <!-- Banner Image (Exact 3:1 Ratio) -->
                                     @if($prog->banner_path)
-                                        <div class="w-full h-36 rounded-2xl overflow-hidden bg-slate-50 border relative">
-                                            <img src="{{ asset('storage/'.$prog->banner_path) }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102">
+                                        <div class="w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative" style="aspect-ratio: 3 / 1;">
+                                            <img src="{{ asset('storage/'.$prog->banner_path) }}" alt="Banner {{ $prog->name }}" class="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]">
                                         </div>
                                     @endif
                                     <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed text-left">{{ $prog->description ?? 'Tidak ada ringkasan deskripsi program.' }}</p>

@@ -49,9 +49,9 @@
             <div class="bg-white rounded-2xl border transition-all duration-300 flex flex-col justify-between overflow-hidden shadow-2xs
                 {{ ($reg && $reg->status === 'failed') || $isClosed ? 'border-slate-200 bg-slate-50/50 opacity-85' : 'border-slate-100 hover:border-emerald-500 hover:shadow-md' }}">
 
-                <div class="relative h-36 bg-slate-100">
+                <div class="relative w-full bg-slate-100" style="aspect-ratio: 3 / 1;">
                     @if($program->banner_path)
-                        <img src="{{ asset('storage/' . $program->banner_path) }}" class="w-full h-full object-cover">
+                        <img src="{{ asset('storage/' . $program->banner_path) }}" alt="Banner {{ $program->name }}" class="w-full h-full object-cover object-center">
                     @else
                         <div class="w-full h-full bg-gradient-to-br from-emerald-800 to-green-700"></div>
                     @endif
