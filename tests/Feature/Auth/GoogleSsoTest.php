@@ -435,4 +435,29 @@ class GoogleSsoTest extends TestCase
             ->post(route('mode.switch.participant'))
             ->assertStatus(403);
     }
+
+    public function test_unregistered_google_login_from_elearning_or_alumni_does_not_create_account(): void
+    {
+        foreach (['elearning' => 'services.lms.url', 'alumni' => 'services.alumni.url'] as $intended => $configKey) {
+            $state = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+                'intended' => $intended,
+                'nonce' => 'test-nonce-' . $intended,
+                'expires_at' => now()->addMinutes(10)->timestamp,
+            ]));
+            $email = "belum.daftar.{$intended}@example.com";
+
+            $this->mockSocialiteGoogleUser([
+                'id' => 'google-unreg-' . $intended,
+                'name' => 'Belum Terdaftar',
+                'email' => $email,
+                'avatar' => 'https://lh3.googleusercontent.com/unreg.jpg',
+            ]);
+
+            $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+
+            $response->assertRedirect(config($configKey) . '/?error=account_not_registered');
+            $this->assertGuest();
+            $this->assertDatabaseMissing('users', ['email' => $email]);
+        }
+    }
 }
