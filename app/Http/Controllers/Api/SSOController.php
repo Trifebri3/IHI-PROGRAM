@@ -48,6 +48,28 @@ class SSOController extends Controller
     }
 
     /**
+     * GET /sso/alumni (Web Route, middleware: auth)
+     * Redirect langsung user yang sudah login di Portal Program ke Portal Alumni secara otomatis.
+     */
+    public function redirectToAlumni(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->is_blocked) {
+            return redirect()->route('dashboard')->with('error', 'Akun Anda sedang ditangguhkan oleh admin.');
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $alumniUrl = rtrim(config('services.alumni.url', 'https://alumni.instituthijauindonesia.or.id'), '/');
+
+        return redirect()->away($alumniUrl . '/sso/callback?token=' . urlencode($token));
+    }
+
+    /**
      * POST /api/sso/login (Legacy API Key login)
      */
     public function loginApi(Request $request)

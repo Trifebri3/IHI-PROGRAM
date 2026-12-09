@@ -18,12 +18,15 @@ class GoogleController extends Controller
 {
     /**
      * Arahkan user ke halaman OAuth Google.
-     * Mendukung parameter ?intended=elearning agar user yang masuk lewat E-Learning
-     * otomatis diarahkan kembali ke E-Learning dengan sesi SSO penuh.
+     * Mendukung parameter ?intended=elearning atau ?intended=alumni agar user yang masuk
+     * dari E-Learning / Portal Alumni otomatis diarahkan kembali dengan sesi SSO penuh.
      */
     public function redirect(Request $request)
     {
-        $intended = $request->query('intended') === 'elearning' ? 'elearning' : 'program';
+        $requestedIntended = (string) $request->query('intended', 'program');
+        $intended = in_array($requestedIntended, ['elearning', 'alumni'], true)
+            ? $requestedIntended
+            : 'program';
 
         $statePayload = Crypt::encryptString(json_encode([
             'intended' => $intended,
@@ -50,6 +53,7 @@ class GoogleController extends Controller
     {
         $intended = 'program';
         $lmsUrl = rtrim(config('services.lms.url', 'https://e-learning.instituthijauindonesia.or.id'), '/');
+        $alumniUrl = rtrim(config('services.alumni.url', 'https://alumni.instituthijauindonesia.or.id'), '/');
 
         // 1. Validasi & decode state OAuth terenkripsi
         $rawState = $request->query('state');
@@ -57,20 +61,20 @@ class GoogleController extends Controller
             try {
                 $decoded = json_decode(Crypt::decryptString($rawState), true);
                 if (!is_array($decoded) || ($decoded['expires_at'] ?? 0) < now()->timestamp) {
-                    return $this->failedRedirect('program', $lmsUrl, 'Sesi login Google telah kedaluwarsa. Silakan coba lagi.');
+                    return $this->failedRedirect('program', $lmsUrl, $alumniUrl, 'Sesi login Google telah kedaluwarsa. Silakan coba lagi.');
                 }
-                if (($decoded['intended'] ?? 'program') === 'elearning') {
-                    $intended = 'elearning';
+                if (in_array($decoded['intended'] ?? 'program', ['elearning', 'alumni'], true)) {
+                    $intended = $decoded['intended'];
                 }
             } catch (\Throwable $e) {
                 Log::warning('Google OAuth invalid state: ' . $e->getMessage());
-                return $this->failedRedirect('program', $lmsUrl, 'Sesi login Google tidak valid. Silakan ulangi proses login.');
+                return $this->failedRedirect('program', $lmsUrl, $alumniUrl, 'Sesi login Google tidak valid. Silakan ulangi proses login.');
             }
         }
 
         // Jika user membatalkan login di layar Google
         if ($request->has('error')) {
-            return $this->failedRedirect($intended, $lmsUrl, 'Login dengan Google dibatalkan.');
+            return $this->failedRedirect($intended, $lmsUrl, $alumniUrl, 'Login dengan Google dibatalkan.');
         }
 
         try {
@@ -82,7 +86,7 @@ class GoogleController extends Controller
             $googleAvatar = $googleUser->getAvatar();
 
             if (empty($email)) {
-                return $this->failedRedirect($intended, $lmsUrl, 'Akun Google Anda tidak menyediakan alamat email yang valid.');
+                return $this->failedRedirect($intended, $lmsUrl, $alumniUrl, 'Akun Google Anda tidak menyediakan alamat email yang valid.');
             }
 
             // 2. Cari user yang sudah ada berdasarkan google_id atau email
@@ -95,6 +99,7 @@ class GoogleController extends Controller
                     return $this->failedRedirect(
                         $intended,
                         $lmsUrl,
+                        $alumniUrl,
                         'Akun Anda telah ditangguhkan/diblokir oleh admin program. Silakan hubungi pihak penyelenggara.',
                         'account_blocked'
                     );
@@ -179,10 +184,15 @@ class GoogleController extends Controller
             Auth::login($user, true);
             $request->session()->regenerate();
 
-            // 5. Jika login berasal dari E-Learning, terbitkan one-time SSO token & redirect ke E-Learning
+            // 5. Jika login berasal dari E-Learning atau Portal Alumni, terbitkan one-time SSO token & redirect
             if ($intended === 'elearning') {
                 $ssoToken = SSOController::issueOneTimeToken($user);
                 return redirect()->away($lmsUrl . '/sso/callback?token=' . urlencode($ssoToken));
+            }
+
+            if ($intended === 'alumni') {
+                $ssoToken = SSOController::issueOneTimeToken($user);
+                return redirect()->away($alumniUrl . '/sso/callback?token=' . urlencode($ssoToken));
             }
 
             // 6. Jika login/registrasi berasal dari Portal Program, masuk ke dashboard
@@ -197,18 +207,23 @@ class GoogleController extends Controller
             return $this->failedRedirect(
                 $intended,
                 $lmsUrl,
+                $alumniUrl,
                 'Gagal masuk dengan akun Google. Silakan coba lagi beberapa saat lagi.'
             );
         }
     }
 
     /**
-     * Helper redirect error sesuai asal permintaan (Program atau E-Learning).
+     * Helper redirect error sesuai asal permintaan (Program, E-Learning, atau Alumni).
      */
-    private function failedRedirect(string $intended, string $lmsUrl, string $message, string $errorCode = 'google_failed')
+    private function failedRedirect(string $intended, string $lmsUrl, string $alumniUrl, string $message, string $errorCode = 'google_failed')
     {
         if ($intended === 'elearning') {
             return redirect()->away($lmsUrl . '/?error=' . urlencode($errorCode));
+        }
+
+        if ($intended === 'alumni') {
+            return redirect()->away($alumniUrl . '/?error=' . urlencode($errorCode));
         }
 
         return redirect()->route('login')->with('error', $message);

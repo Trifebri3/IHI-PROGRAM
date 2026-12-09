@@ -37,7 +37,7 @@ class GoogleSsoTest extends TestCase
 
     private function extractEncryptedState(string $intended = 'program'): string
     {
-        $query = $intended === 'elearning' ? '?intended=elearning' : '';
+        $query = $intended !== 'program' ? '?intended=' . $intended : '';
         $response = $this->get('/auth/google' . $query);
         $response->assertRedirect();
 
@@ -244,5 +244,67 @@ class GoogleSsoTest extends TestCase
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('error');
         $this->assertGuest();
+    }
+
+    public function test_sso_validate_returns_super_admin_and_admin_program_roles_with_managed_programs(): void
+    {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Admin Program', 'guard_name' => 'web']);
+
+        $superAdmin = User::factory()->create(['email' => 'sa@example.com']);
+        $superAdmin->assignRole('Super Admin');
+
+        $saToken = \App\Http\Controllers\Api\SSOController::issueOneTimeToken($superAdmin);
+        $this->postJson('/api/sso/validate', ['token' => $saToken])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'super_admin')
+            ->assertJsonPath('data.user.managed_program_ids', []);
+
+        $program = Program::create([
+            'name' => 'Program Delegasi 1',
+            'description' => 'Desc',
+            'quota' => 50,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(),
+            'status' => 'published',
+        ]);
+
+        $adminProgram = User::factory()->create(['email' => 'ap@example.com']);
+        $adminProgram->assignRole('Admin Program');
+        $adminProgram->managedPrograms()->attach($program->id);
+
+        $apToken = \App\Http\Controllers\Api\SSOController::issueOneTimeToken($adminProgram);
+        $this->postJson('/api/sso/validate', ['token' => $apToken])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'admin_program')
+            ->assertJsonPath('data.user.managed_program_ids', [$program->id]);
+    }
+
+    public function test_google_callback_with_alumni_intent_and_sso_alumni_route_redirect_to_alumni_portal(): void
+    {
+        $user = User::factory()->create(['email' => 'alumni@example.com']);
+
+        // 1. Tombol Portal Alumni (SSO) dari sidebar Portal Program
+        $directSso = $this->actingAs($user)->get(route('sso.alumni'));
+        $directSso->assertRedirect();
+        $this->assertStringStartsWith(
+            config('services.alumni.url') . '/sso/callback?token=',
+            $directSso->headers->get('Location')
+        );
+
+        // 2. Google Login dari Portal Alumni (?intended=alumni)
+        $state = $this->extractEncryptedState('alumni');
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-alumni-1',
+            'name' => 'Alumni Google',
+            'email' => 'alumni@example.com',
+        ]);
+
+        $callback = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+        $callback->assertRedirect();
+        $this->assertStringStartsWith(
+            config('services.alumni.url') . '/sso/callback?token=',
+            $callback->headers->get('Location')
+        );
     }
 }

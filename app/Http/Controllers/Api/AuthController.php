@@ -46,13 +46,47 @@ class AuthController extends Controller
     }
 
     /**
-     * Susun payload autentikasi standar LMS (token Sanctum, profil user, dan daftar program).
-     * Dipakai bersama oleh login email/password dan SSO/Google agar data 100% sinkron.
+     * Petakan role Spatie di Portal Program ke role standar ekosistem (E-Learning & Alumni).
+     */
+    public static function resolveUserRole(User $user): string
+    {
+        if ($user->hasRole('Super Admin')) {
+            return 'super_admin';
+        }
+
+        if ($user->hasRole('Admin Program')) {
+            return 'admin_program';
+        }
+
+        return 'student';
+    }
+
+    /**
+     * Ambil daftar ID program yang dikelola oleh Admin Program (relasi program_manager).
+     */
+    public static function getManagedProgramIds(User $user): array
+    {
+        if (!$user->hasRole('Admin Program')) {
+            return [];
+        }
+
+        return $user->managedPrograms()
+            ->pluck('programs.id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Susun payload autentikasi standar ekosistem (token Sanctum, profil + role user, dan daftar program).
+     * Dipakai bersama oleh login email/password dan SSO/Google agar data & role 100% sinkron.
      */
     public static function buildLmsAuthPayload(User $user): array
     {
         $myPrograms = self::getPassedPrograms($user->id);
         $token = $user->createToken('lms_access_token')->plainTextToken;
+        $role = self::resolveUserRole($user);
+        $managedProgramIds = self::getManagedProgramIds($user);
 
         return [
             'token' => $token,
@@ -61,6 +95,9 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'avatar' => self::resolveAvatarUrl($user),
+                'role' => $role,
+                'roles' => $user->getRoleNames()->values()->all(),
+                'managed_program_ids' => $managedProgramIds,
             ],
             'programs' => $myPrograms,
         ];
@@ -122,6 +159,9 @@ class AuthController extends Controller
         $user = $request->user();
         $userData = $user->toArray();
         $userData['avatar'] = self::resolveAvatarUrl($user);
+        $userData['role'] = self::resolveUserRole($user);
+        $userData['roles'] = $user->getRoleNames()->values()->all();
+        $userData['managed_program_ids'] = self::getManagedProgramIds($user);
 
         return response()->json([
             'status' => 'success',

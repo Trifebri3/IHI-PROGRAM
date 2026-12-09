@@ -24,6 +24,9 @@ class AlumniApiController extends Controller
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'avatar' => AuthController::resolveAvatarUrl($user),
+                'role' => AuthController::resolveUserRole($user),
+                'roles' => $user->getRoleNames()->values()->all(),
                 'status' => $user->status,
                 'alumni_profile' => $user->alumniProfile ? [
                     'alumni_number' => $user->alumniProfile->alumni_number,

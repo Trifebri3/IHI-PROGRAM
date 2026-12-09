@@ -32,6 +32,10 @@ return [
     'integration_key' => env('LMS_INTEGRATION_KEY'),
 ],
 
+'alumni' => [
+    'url' => rtrim(env('ALUMNI_URL', 'https://alumni.instituthijauindonesia.or.id'), '/'),
+],
+
 'alumni_client' => [
     'key' => env('ALUMNI_CLIENT_KEY'),
 ],

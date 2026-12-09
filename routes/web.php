@@ -609,6 +609,7 @@ Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/sso/elearning', [SSOController::class, 'redirectToElearning'])->name('sso.elearning');
+    Route::get('/sso/alumni', [SSOController::class, 'redirectToAlumni'])->name('sso.alumni');
 });
 
 

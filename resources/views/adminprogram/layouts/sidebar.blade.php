@@ -156,6 +156,42 @@
                 @endif
             </ul>
         </div>
+
+        <div>
+            <span class="px-3 text-[10px] font-extrabold uppercase tracking-widest text-emerald-800/50 block mb-2.5">
+                Integrasi Sistem
+            </span>
+            <ul class="space-y-1.5">
+                <li>
+                    <a href="{{ route('sso.elearning') }}"
+                       target="_blank"
+                       class="flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl text-slate-700 hover:text-emerald-700 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 transition-all duration-200 group justify-between">
+                        <div class="flex items-center">
+                            <svg class="w-5 h-5 mr-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                            </svg>
+                            <span>E-Learning</span>
+                        </div>
+                        <span class="text-[9px] font-bold tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md uppercase">SSO</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('sso.alumni') }}"
+                       target="_blank"
+                       class="flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl text-slate-700 hover:text-emerald-700 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 transition-all duration-200 group justify-between">
+                        <div class="flex items-center">
+                            <svg class="w-5 h-5 mr-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+                            </svg>
+                            <span>Portal Alumni</span>
+                        </div>
+                        <span class="text-[9px] font-bold tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md uppercase">SSO</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
     </div>
 
     <div class="mt-auto pt-4 border-t border-slate-100">
