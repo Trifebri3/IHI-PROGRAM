@@ -297,32 +297,6 @@
                 </div>
             </div>
 
-            <div class="space-y-2 pt-1">
-                <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Tone Warna Program (Portal &amp; E-Learning)</label>
-                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        @foreach(\App\Support\ProgramTheme::PRESETS as $preset)
-                            <button type="button"
-                                    onclick="setProgramThemeColor('create', '{{ $preset['hex'] }}')"
-                                    title="{{ $preset['name'] }}"
-                                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs ring-1 ring-slate-200 hover:scale-110 transition-transform cursor-pointer"
-                                    style="background-color: {{ $preset['hex'] }};"></button>
-                        @endforeach
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <input type="color" id="create_theme_color_picker" value="#059669"
-                               oninput="setProgramThemeColor('create', this.value)"
-                               class="w-11 h-9 rounded-lg border border-slate-200 bg-white cursor-pointer p-0.5">
-                        <input type="text" name="theme_color" id="create_theme_color" value="#059669" pattern="^#[0-9A-Fa-f]{6}$"
-                               oninput="if(/^#[0-9A-Fa-f]{6}$/.test(this.value)) setProgramThemeColor('create', this.value)"
-                               class="w-28 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono font-bold uppercase bg-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                        <span id="create_theme_preview" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-white shadow-xs" style="background-color: #059669;">
-                            Pratinjau Tone Program
-                        </span>
-                    </div>
-                </div>
-            </div>
-
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1.5">
                     <label class="block text-xs font-bold uppercase text-slate-500 tracking-wide">Status Sinkronisasi</label>
