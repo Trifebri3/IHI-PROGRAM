@@ -131,53 +131,53 @@
         </div>
     </div>
 
-    {{-- Baris Peta Satelit + Tabel Rekapitulasi --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        <div class="lg:col-span-7 bg-white p-6 rounded-2xl border-2 border-slate-100 shadow-xs space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-50 pb-2">
-                <div>
-                    <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                        <span id="mapAccentDot" class="w-2 h-2 rounded-full bg-sky-500"></span>
-                        <span id="mapTitleText">Kerapatan Geografis — {{ $layers[$initialLayer]['label'] }}</span>
-                    </h3>
-                    <p class="text-xs text-slate-400">Klik provinsi pada peta atau tabel untuk masuk &amp; melihat heatmap per kabupaten/kota.</p>
-                </div>
-                <div id="stats-map-legend" class="flex items-center gap-1.5 bg-slate-50 p-1.5 rounded-lg text-[10px] font-mono text-slate-600 self-start">
-                    <span>Sedikit</span>
-                    <span class="w-3 h-3 bg-[#bae6fd] inline-block rounded-sm"></span>
-                    <span class="w-3 h-3 bg-[#38bdf8] inline-block rounded-sm"></span>
-                    <span class="w-3 h-3 bg-[#0284c7] inline-block rounded-sm"></span>
-                    <span class="w-3 h-3 bg-[#0369a1] inline-block rounded-sm"></span>
-                    <span>Banyak</span>
-                </div>
+    {{-- Peta Satelit FULL-WIDTH Besar (Sabang sampai Merauke) --}}
+    <div class="bg-white p-5 sm:p-6 rounded-3xl border-2 border-slate-100 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+                <h3 class="text-base font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                    <span id="mapAccentDot" class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                    <span id="mapTitleText">Kerapatan Geografis — {{ $layers[$initialLayer]['label'] }}</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">Klik provinsi pada peta atau tabel di bawah untuk masuk &amp; melihat heatmap per kabupaten/kota. Gunakan tombol &#x26F6; di kiri atas peta untuk layar penuh.</p>
             </div>
-            <div id="map" class="w-full h-[480px] rounded-xl z-0 bg-slate-900 border border-slate-100"></div>
+            <div id="stats-map-legend" class="flex items-center gap-1.5 bg-slate-50 p-2 rounded-xl text-[10px] font-mono text-slate-600 self-start sm:self-center border border-slate-100">
+                <span>Sedikit</span>
+                <span class="w-3 h-3 bg-[#bae6fd] inline-block rounded-sm"></span>
+                <span class="w-3 h-3 bg-[#38bdf8] inline-block rounded-sm"></span>
+                <span class="w-3 h-3 bg-[#0284c7] inline-block rounded-sm"></span>
+                <span class="w-3 h-3 bg-[#0369a1] inline-block rounded-sm"></span>
+                <span>Banyak</span>
+            </div>
         </div>
+        <div id="map" class="w-full h-[560px] lg:h-[640px] rounded-2xl z-0 bg-slate-900 border border-slate-100"></div>
+    </div>
 
-        <div class="lg:col-span-5 bg-white p-6 rounded-2xl border-2 border-slate-100 flex flex-col justify-between h-fit">
-            <div class="space-y-3 mb-4">
+    {{-- Tabel Rekapitulasi Wilayah Full-Width --}}
+    <div class="bg-white p-6 rounded-2xl border-2 border-slate-100 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
                 <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                     <span id="tableAccentDot" class="w-2 h-2 rounded-full bg-sky-500"></span>
                     <span id="tableTitleText">Rekapitulasi Wilayah — {{ $layers[$initialLayer]['label'] }}</span>
                 </h3>
-                <input type="text" id="tableSearch" placeholder="Cari nama provinsi..." class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:border-emerald-500 transition-colors">
+                <p class="text-xs text-slate-400 mt-0.5">Klik nama provinsi untuk langsung zoom masuk ke heatmap kabupaten/kota pada peta di atas.</p>
             </div>
-
-            <div class="overflow-y-auto pr-1 border border-slate-50 rounded-lg" style="max-height: 400px;">
-                <table class="min-w-full divide-y divide-slate-100 text-xs text-left" id="provinsiTable">
-                    <thead class="bg-slate-50 sticky top-0 font-bold text-slate-700 uppercase tracking-wider">
-                        <tr>
-                            <th class="px-4 py-2.5">Nama Provinsi</th>
-                            <th id="tableCountHeader" class="px-4 py-2.5 text-right">Total {{ $layers[$initialLayer]['label'] }}</th>
-                        </tr>
-                    </thead>
-                    <tbody id="provinsiTableBody" class="divide-y divide-slate-100 text-slate-600">
-                    </tbody>
-                </table>
-            </div>
+            <input type="text" id="tableSearch" placeholder="Cari nama provinsi..." class="w-full sm:w-72 px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-500 transition-colors">
         </div>
 
+        <div class="overflow-y-auto pr-1 border border-slate-100 rounded-xl" style="max-height: 420px;">
+            <table class="min-w-full divide-y divide-slate-100 text-xs text-left" id="provinsiTable">
+                <thead class="bg-slate-50 sticky top-0 font-bold text-slate-700 uppercase tracking-wider">
+                    <tr>
+                        <th class="px-4 py-3">Nama Provinsi</th>
+                        <th id="tableCountHeader" class="px-4 py-3 text-right">Total {{ $layers[$initialLayer]['label'] }}</th>
+                    </tr>
+                </thead>
+                <tbody id="provinsiTableBody" class="divide-y divide-slate-100 text-slate-600">
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 

@@ -51,7 +51,7 @@
         </div>
 
         <div class="relative">
-            <div id="total-map" class="w-full h-[500px] rounded-2xl z-0 bg-slate-900"></div>
+            <div id="total-map" class="w-full h-[560px] lg:h-[640px] rounded-2xl z-0 bg-slate-900"></div>
         </div>
     </div>
 

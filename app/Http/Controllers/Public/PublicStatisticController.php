@@ -156,6 +156,36 @@ class PublicStatisticController extends Controller
     }
 
     /**
+     * Standarisasi nama provinsi agar ejaan berbeda (misal: DKI Jakarta vs Daerah Khusus Ibukota Jakarta)
+     * tergabung rapi menjadi 1 baris di grafik dan tabel.
+     */
+    private function normalizeProvinceLabel(string $raw): string
+    {
+        $cleaned = strtoupper(trim(preg_replace('/\s+/', ' ', $raw)));
+        $cleaned = preg_replace('/^(PROVINSI|PROV\.)\s+/', '', $cleaned);
+        $cleaned = preg_replace('/\bKEP\.\s*/', 'KEPULAUAN ', $cleaned);
+        $cleaned = preg_replace('/\bDI\.\s*/', 'DI ', $cleaned);
+        $cleaned = preg_replace('/\s+/', ' ', trim($cleaned));
+
+        $aliases = [
+            'DAERAH KHUSUS IBUKOTA JAKARTA' => 'DKI JAKARTA',
+            'JAKARTA' => 'DKI JAKARTA',
+            'DKI JAKARTA' => 'DKI JAKARTA',
+            'DAERAH ISTIMEWA YOGYAKARTA' => 'DI YOGYAKARTA',
+            'YOGYAKARTA' => 'DI YOGYAKARTA',
+            'DI YOGYAKARTA' => 'DI YOGYAKARTA',
+            'NANGGROE ACEH DARUSSALAM' => 'ACEH',
+            'DI ACEH' => 'ACEH',
+            'NAD' => 'ACEH',
+            'BANGKA BELITUNG' => 'KEPULAUAN BANGKA BELITUNG',
+            'KEPULAUAN BANGKA BELITUNG' => 'KEPULAUAN BANGKA BELITUNG',
+            'PROBANTEN' => 'BANTEN',
+        ];
+
+        return $aliases[$cleaned] ?? $cleaned;
+    }
+
+    /**
      * Bangun struktur lengkap 1 layer (total, stats provinsi valid, dan data alamat untuk peta).
      */
     private function buildLayerData(Collection $userIds, int $totalOverride = null): array
@@ -169,27 +199,35 @@ class PublicStatisticController extends Controller
             ];
         }
 
-        $stats = $this->applyValidProvinceFilter(Address::whereIn('user_id', $userIds))
-            ->select(DB::raw('UPPER(TRIM(provinsi)) as provinsi'), DB::raw('count(*) as total'))
-            ->groupBy(DB::raw('UPPER(TRIM(provinsi))'))
-            ->orderByDesc('total')
-            ->get()
-            ->map(fn ($row) => [
-                'provinsi' => (string) $row->provinsi,
-                'total'    => (int) $row->total,
-            ])
-            ->values()
-            ->all();
-
-        $participants = $this->applyValidProvinceFilter(Address::whereIn('user_id', $userIds))
+        $rows = $this->applyValidProvinceFilter(Address::whereIn('user_id', $userIds))
             ->select('provinsi', 'kabupaten')
-            ->get()
-            ->map(fn ($row) => [
-                'provinsi'  => trim((string) $row->provinsi),
+            ->get();
+
+        $provinceCounts = [];
+        $participants = [];
+
+        foreach ($rows as $row) {
+            $provCanonical = $this->normalizeProvinceLabel((string) $row->provinsi);
+            if ($provCanonical === '' || $provCanonical === '-' || $provCanonical === 'N/A') {
+                continue;
+            }
+
+            $provinceCounts[$provCanonical] = ($provinceCounts[$provCanonical] ?? 0) + 1;
+            $participants[] = [
+                'provinsi'  => $provCanonical,
                 'kabupaten' => trim((string) ($row->kabupaten ?? '')),
-            ])
-            ->values()
-            ->all();
+            ];
+        }
+
+        arsort($provinceCounts);
+
+        $stats = [];
+        foreach ($provinceCounts as $provName => $count) {
+            $stats[] = [
+                'provinsi' => $provName,
+                'total'    => (int) $count,
+            ];
+        }
 
         return [
             'total'        => $totalOverride ?? $userIds->count(),

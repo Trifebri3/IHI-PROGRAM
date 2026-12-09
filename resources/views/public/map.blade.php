@@ -23,7 +23,7 @@
     </div>
 
     <div class="bg-white p-3 rounded-3xl border-2 border-slate-100 shadow-xs relative">
-        <div id="map" class="w-full h-[540px] rounded-2xl z-0 bg-slate-900"></div>
+        <div id="map" class="w-full h-[600px] lg:h-[680px] rounded-2xl z-0 bg-slate-900"></div>
     </div>
 </div>
 

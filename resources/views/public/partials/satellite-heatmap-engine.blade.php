@@ -285,10 +285,60 @@
         let currentParticipantLabel = config.participantLabel || 'Peserta';
         let currentTheme = config.theme || 'emerald';
 
+        const INDONESIA_BOUNDS = [[-11.2, 94.8], [6.2, 141.2]];
+
         const map = L.map(mapId, {
             scrollWheelZoom: false,
             minZoom: 4,
-        }).setView([-2.5, 118.0], 5);
+        });
+        map.fitBounds(INDONESIA_BOUNDS, { padding: [14, 14] });
+
+        // Tombol Layar Penuh agar pengguna bisa melihat peta satelit ukuran maksimal
+        const FullscreenControl = L.Control.extend({
+            options: { position: 'topleft' },
+            onAdd: function () {
+                const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+                const btn = L.DomUtil.create('a', '', container);
+                btn.href = '#';
+                btn.title = 'Layar Penuh';
+                btn.innerHTML = '&#x26F6;';
+                btn.style.fontSize = '15px';
+                btn.style.fontWeight = '700';
+                btn.style.color = '#0f172a';
+                btn.style.backgroundColor = '#ffffff';
+                btn.style.display = 'flex';
+                btn.style.alignItems = 'center';
+                btn.style.justifyContent = 'center';
+
+                L.DomEvent.disableClickPropagation(container);
+                L.DomEvent.on(btn, 'click', function (e) {
+                    L.DomEvent.stopPropagation(e);
+                    L.DomEvent.preventDefault(e);
+                    const mapEl = document.getElementById(mapId);
+                    if (!mapEl) return;
+                    if (!document.fullscreenElement) {
+                        if (mapEl.requestFullscreen) mapEl.requestFullscreen();
+                    } else if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    }
+                });
+
+                document.addEventListener('fullscreenchange', function () {
+                    const isFull = document.fullscreenElement && document.fullscreenElement.id === mapId;
+                    btn.innerHTML = isFull ? '&#x2715;' : '&#x26F6;';
+                    btn.title = isFull ? 'Keluar Layar Penuh' : 'Layar Penuh';
+                    setTimeout(function () {
+                        map.invalidateSize();
+                        if (!isDrilledDown) {
+                            map.fitBounds(INDONESIA_BOUNDS, { padding: [14, 14] });
+                        }
+                    }, 180);
+                });
+
+                return container;
+            },
+        });
+        map.addControl(new FullscreenControl());
 
         // Peta Satelit Real (Esri World Imagery) + Label Wilayah & Batas Transparan
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -787,7 +837,7 @@
             if (geojsonLayer) {
                 geojsonLayer.addTo(map);
             }
-            map.setView([-2.5, 118.0], 5);
+            map.fitBounds(INDONESIA_BOUNDS, { padding: [14, 14] });
 
             if (backButtonInstance) {
                 map.removeControl(backButtonInstance);
