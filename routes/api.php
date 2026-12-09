@@ -15,6 +15,7 @@ Route::get('/programs/{id}/participants', [AuthController::class, 'programPartic
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/user/programs', [AuthController::class, 'myPrograms']);
+    Route::get('/user/profile-status', [AuthController::class, 'profileStatus']);
     
     // Alumni API integration endpoints
     Route::get('/alumni/me', [\App\Http\Controllers\Api\AlumniApiController::class, 'me']);

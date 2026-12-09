@@ -149,18 +149,7 @@ class GoogleController extends Controller
                     );
                 });
             } else {
-                // E-Learning & Portal Alumni hanya menerima login akun yang sudah terdaftar di Portal Program
-                if (in_array($intended, ['elearning', 'alumni'], true)) {
-                    return $this->failedRedirect(
-                        $intended,
-                        $lmsUrl,
-                        $alumniUrl,
-                        'Akun Google Anda belum terdaftar. Silakan daftar terlebih dahulu di Portal Program.',
-                        'account_not_registered'
-                    );
-                }
-
-                // 3. Buat akun baru yang konsisten 100% dengan registrasi reguler (khusus Portal Program)
+                // 3. Buat akun baru yang konsisten 100% dengan registrasi reguler
                 $user = DB::transaction(function () use ($email, $googleId, $googleName, $safeInlineAvatar) {
                     $newUser = User::create([
                         'name' => $googleName !== '' ? $googleName : explode('@', $email)[0],

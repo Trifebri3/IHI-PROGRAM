@@ -436,28 +436,39 @@ class GoogleSsoTest extends TestCase
             ->assertStatus(403);
     }
 
-    public function test_unregistered_google_login_from_elearning_or_alumni_does_not_create_account(): void
+    public function test_google_callback_from_elearning_allows_account_creation_and_flags_incomplete_profile(): void
     {
-        foreach (['elearning' => 'services.lms.url', 'alumni' => 'services.alumni.url'] as $intended => $configKey) {
-            $state = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
-                'intended' => $intended,
-                'nonce' => 'test-nonce-' . $intended,
-                'expires_at' => now()->addMinutes(10)->timestamp,
-            ]));
-            $email = "belum.daftar.{$intended}@example.com";
+        $state = \Illuminate\Support\Facades\Crypt::encryptString(json_encode([
+            'intended' => 'elearning',
+            'nonce' => 'test-nonce-elearning',
+            'expires_at' => now()->addMinutes(10)->timestamp,
+        ]));
+        $email = 'baru.dari.elearning@example.com';
 
-            $this->mockSocialiteGoogleUser([
-                'id' => 'google-unreg-' . $intended,
-                'name' => 'Belum Terdaftar',
-                'email' => $email,
-                'avatar' => 'https://lh3.googleusercontent.com/unreg.jpg',
-            ]);
+        $this->mockSocialiteGoogleUser([
+            'id' => 'google-new-elearning',
+            'name' => 'Peserta Baru LMS',
+            'email' => $email,
+            'avatar' => 'https://lh3.googleusercontent.com/new.jpg',
+        ]);
 
-            $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
+        $response = $this->get('/auth/google/callback?state=' . urlencode($state) . '&code=fake-code');
 
-            $response->assertRedirect(config($configKey) . '/?error=account_not_registered');
-            $this->assertGuest();
-            $this->assertDatabaseMissing('users', ['email' => $email]);
-        }
+        $response->assertRedirect();
+        $redirectUrl = $response->headers->get('Location');
+        $this->assertStringStartsWith(config('services.lms.url') . '/sso/callback?token=', $redirectUrl);
+        $this->assertDatabaseHas('users', ['email' => $email]);
+
+        // Validasi SSO token mengembalikan is_profile_complete = false & missing fields
+        parse_str(parse_url($redirectUrl, PHP_URL_QUERY) ?? '', $query);
+        $validateResp = $this->postJson('/api/sso/validate', ['token' => $query['token']]);
+        $validateResp->assertOk()
+            ->assertJsonPath('data.user.is_profile_complete', false);
+
+        // Endpoint /api/user/profile-status juga mengembalikan status tidak lengkap
+        $sanctumToken = $validateResp->json('data.token');
+        $statusResp = $this->withToken($sanctumToken)->getJson('/api/user/profile-status');
+        $statusResp->assertOk()
+            ->assertJsonPath('data.is_complete', false);
     }
 }

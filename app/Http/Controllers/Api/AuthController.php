@@ -83,6 +83,67 @@ class AuthController extends Controller
     }
 
     /**
+     * Cek apakah data pendaftaran user di Portal Program sudah lengkap seluruhnya
+     * (Foto Profil, Alamat valid, Biodata wajib, dan Persetujuan S&K).
+     */
+    public static function resolveProfileCompletionStatus(User $user): array
+    {
+        if ($user->hasRole(['Super Admin', 'Admin Program'])) {
+            return [
+                'is_complete' => true,
+                'missing' => [],
+                'complete_url' => url('/dashboard'),
+            ];
+        }
+
+        $user->loadMissing(['profile', 'address']);
+        $missing = [];
+
+        $hasPhoto = $user->profile && !empty($user->profile->profile_photo_path);
+        if (!$hasPhoto) {
+            $missing[] = 'Foto Profil';
+        }
+
+        $isValidField = static function (?string $val): bool {
+            $trimmed = trim((string) $val);
+            return $trimmed !== '' && $trimmed !== '-' && strtoupper($trimmed) !== 'N/A';
+        };
+
+        $hasAddress = $user->address
+            && $isValidField($user->address->provinsi ?? null)
+            && $isValidField($user->address->kabupaten ?? null)
+            && $isValidField($user->address->kecamatan ?? null)
+            && $isValidField($user->address->desa ?? null);
+        if (!$hasAddress) {
+            $missing[] = 'Alamat Lengkap (Provinsi s.d. Desa)';
+        }
+
+        $requiredFieldsCount = \App\Models\BiodataField::where('is_required', true)->count();
+        if ($requiredFieldsCount > 0) {
+            $userFilledCount = DB::table('user_biodata_values')
+                ->where('user_id', $user->id)
+                ->whereIn('biodata_field_id', function ($query) {
+                    $query->select('id')->from('biodata_fields')->where('is_required', true);
+                })
+                ->count();
+
+            if ($userFilledCount < $requiredFieldsCount) {
+                $missing[] = 'Biodata Wajib';
+            }
+        }
+
+        if (is_null($user->terms_accepted_at)) {
+            $missing[] = 'Persetujuan Syarat & Ketentuan';
+        }
+
+        return [
+            'is_complete' => count($missing) === 0,
+            'missing' => $missing,
+            'complete_url' => url('/dashboard'),
+        ];
+    }
+
+    /**
      * Susun payload autentikasi standar ekosistem (token Sanctum, profil + role user, dan daftar program).
      * Dipakai bersama oleh login email/password dan SSO/Google agar data & role 100% sinkron.
      */
@@ -92,6 +153,7 @@ class AuthController extends Controller
         $token = $user->createToken('lms_access_token')->plainTextToken;
         $role = self::resolveUserRole($user);
         $managedProgramIds = self::getManagedProgramIds($user);
+        $profileCompletion = self::resolveProfileCompletionStatus($user);
 
         return [
             'token' => $token,
@@ -104,6 +166,8 @@ class AuthController extends Controller
                 'roles' => $user->getRoleNames()->values()->all(),
                 'managed_program_ids' => $managedProgramIds,
                 'is_verified' => $user->isVerifiedAccount(),
+                'is_profile_complete' => $profileCompletion['is_complete'],
+                'profile_completion' => $profileCompletion,
             ],
             'programs' => $myPrograms,
         ];
@@ -164,15 +228,33 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $userData = $user->toArray();
+        $profileCompletion = self::resolveProfileCompletionStatus($user);
         $userData['avatar'] = self::resolveAvatarUrl($user);
         $userData['role'] = self::resolveUserRole($user);
         $userData['roles'] = $user->getRoleNames()->values()->all();
         $userData['managed_program_ids'] = self::getManagedProgramIds($user);
         $userData['is_verified'] = $user->isVerifiedAccount();
+        $userData['is_profile_complete'] = $profileCompletion['is_complete'];
+        $userData['profile_completion'] = $profileCompletion;
 
         return response()->json([
             'status' => 'success',
             'data' => $userData
+        ], 200);
+    }
+
+    /**
+     * GET /api/user/profile-status
+     * API khusus untuk mengecek apakah data pendaftaran user di Portal Program sudah lengkap atau belum.
+     */
+    public function profileStatus(Request $request)
+    {
+        $user = $request->user();
+        $status = self::resolveProfileCompletionStatus($user);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $status,
         ], 200);
     }
 
