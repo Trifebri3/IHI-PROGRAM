@@ -38,10 +38,15 @@
         minZoom: 4
     }).setView([-2.5, 118.0], 5);
 
-    // Menggunakan base tile map abu-abu terang minimalis (Esri World Light Gray Canvas — tanpa API key/watermark)
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 16,
-        attribution: '&copy; Esri &copy; OpenStreetMap contributors'
+    // Peta Satelit Real (Esri World Imagery) + Label Wilayah & Batas Transparan
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+    }).addTo(map);
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 18,
+        opacity: 0.85
     }).addTo(map);
 
     // Object penampung hitungan jumlah peserta per provinsi dan kabupaten
@@ -116,9 +121,9 @@
         return {
             fillColor: getColor(count),
             weight: 1.5,
-            opacity: 1,
-            color: '#ffffff', // Garis pembatas putih bersih antar provinsi
-            fillOpacity: 0.85
+            opacity: 0.9,
+            color: '#ffffff',
+            fillOpacity: count > 0 ? 0.58 : 0.08
         };
     }
 
