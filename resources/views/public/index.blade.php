@@ -53,8 +53,9 @@
                 minZoom: 4
             }).setView([-2.5, 118.0], 5);
 
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-                attribution: '© OpenStreetMap © CARTO'
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 16,
+                attribution: '&copy; Esri &copy; OpenStreetMap contributors'
             }).addTo(map);
 
             const dataProvinsi = {};
