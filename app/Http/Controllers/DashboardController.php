@@ -10,14 +10,47 @@ use App\Models\User;
 class DashboardController extends Controller
 {
     /**
+     * Switch Admin (Super Admin / Admin Program) ke tampilan Mode User Biasa (Peserta).
+     */
+    public function switchToParticipant(Request $request)
+    {
+        $user = auth()->user();
+
+        if (!$user || !$user->hasRole(['Super Admin', 'Admin Program'])) {
+            abort(403, 'Hanya Admin yang dapat menggunakan fitur switch mode.');
+        }
+
+        $request->session()->put('view_as_participant', true);
+
+        return redirect()->route('dashboard')->with('success', 'Beralih ke Mode User Biasa (Peserta). Anda dapat kembali ke Mode Admin kapan saja.');
+    }
+
+    /**
+     * Kembalikan Admin dari Mode User Biasa ke Mode Admin (Super Admin / Admin Program).
+     */
+    public function switchToAdmin(Request $request)
+    {
+        $user = auth()->user();
+
+        if (!$user || !$user->hasRole(['Super Admin', 'Admin Program'])) {
+            abort(403, 'Hanya Admin yang dapat kembali ke Mode Admin.');
+        }
+
+        $request->session()->forget('view_as_participant');
+
+        return redirect()->route('dashboard')->with('success', 'Kembali ke Mode Admin.');
+    }
+
+    /**
      * Handle the incoming request.
      */
     public function index()
     {
         $user = auth()->user();
+        $viewingAsParticipant = (bool) session('view_as_participant', false);
 
-        // 1. Cek jika dia Super Admin
-        if ($user->hasRole('Super Admin')) {
+        // 1. Cek jika dia Super Admin (kecuali sedang switch ke Mode User Biasa)
+        if (!$viewingAsParticipant && $user->hasRole('Super Admin')) {
             $totalUsers = User::count();
             $totalPrograms = Program::count();
             $totalRegistrations = \App\Models\Registration::count();
@@ -54,8 +87,8 @@ class DashboardController extends Controller
             ));
         }
 
-        // 2. Cek jika dia Admin Program
-        if ($user->hasRole('Admin Program')) {
+        // 2. Cek jika dia Admin Program (kecuali sedang switch ke Mode User Biasa)
+        if (!$viewingAsParticipant && $user->hasRole('Admin Program')) {
             $managedProgramIds = $user->managedPrograms()->pluck('programs.id')->toArray();
 
             // METRICS CALCULATIONS

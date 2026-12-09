@@ -1,10 +1,12 @@
 @php
-    // Deteksi Layout Otomatis Berdasarkan Role
+    // Deteksi Layout Otomatis Berdasarkan Role (hormati Mode User Biasa bila sedang aktif)
     $layout = 'pesertabiasa.layouts.app';
-    if (auth()->user()->hasRole('Super Admin')) {
-        $layout = 'superadmin.layouts.app';
-    } elseif (auth()->user()->hasRole('Admin Program')) {
-        $layout = 'adminprogram.layouts.app';
+    if (!session('view_as_participant')) {
+        if (auth()->user()->hasRole('Super Admin')) {
+            $layout = 'superadmin.layouts.app';
+        } elseif (auth()->user()->hasRole('Admin Program')) {
+            $layout = 'adminprogram.layouts.app';
+        }
     }
 @endphp
 

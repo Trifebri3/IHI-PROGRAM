@@ -194,7 +194,17 @@
         </div>
     </div>
 
-    <div class="mt-auto pt-4 border-t border-slate-100">
+    <div class="mt-auto pt-4 border-t border-slate-100 space-y-2">
+        <form method="POST" action="{{ route('mode.switch.participant') }}" class="m-0">
+            @csrf
+            <button type="submit"
+                    class="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-200 text-xs font-extrabold uppercase tracking-wider transition-all">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                <span>Mode User Biasa</span>
+            </button>
+        </form>
         <div class="p-3 bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl border border-slate-200 text-center">
             <span class="block text-[10px] font-extrabold text-slate-700 tracking-wider uppercase">Otoritas Sistem</span>
             <span class="block text-[10px] font-semibold text-emerald-700 mt-0.5">Maju &bull; Admin Program</span>

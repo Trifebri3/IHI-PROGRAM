@@ -17,6 +17,20 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                @if(auth()->user()->hasRole(['Super Admin', 'Admin Program']))
+                    <form method="POST" action="{{ route('mode.switch.admin') }}" class="m-0">
+                        @csrf
+                        <button type="submit"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold text-amber-800 bg-amber-50 hover:bg-amber-500 hover:text-white border border-amber-200 transition-all shadow-xs"
+                                title="Kembali ke Panel Admin">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                            </svg>
+                            <span class="hidden sm:inline">Mode Admin</span>
+                        </button>
+                    </form>
+                @endif
+
                 <!-- Lonceng Notifikasi & Pengumuman Lengkap -->
                 @include('components.notification-bell')
 
@@ -59,6 +73,15 @@
                         <a href="{{ route('identitas.index') }}" class="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium">
                             Identitas Lengkap
                         </a>
+
+                        @if(auth()->user()->hasRole(['Super Admin', 'Admin Program']))
+                            <form method="POST" action="{{ route('mode.switch.admin') }}" class="m-0">
+                                @csrf
+                                <button type="submit" class="block w-full px-4 py-2 text-sm text-left text-amber-700 hover:bg-amber-50 font-bold">
+                                    Kembali ke Mode Admin
+                                </button>
+                            </form>
+                        @endif
 
                         <form method="POST" action="{{ route('logout') }}" class="m-0">
                             @csrf
@@ -122,6 +145,18 @@
                 </svg>
                 <span>Identitas Lengkap</span>
             </a>
+
+            @if(auth()->user()->hasRole(['Super Admin', 'Admin Program']))
+                <form method="POST" action="{{ route('mode.switch.admin') }}" class="m-0">
+                    @csrf
+                    <button type="submit" class="flex w-full items-center space-x-3 px-3 py-3 text-sm font-bold text-amber-700 rounded-xl hover:bg-amber-50 active:bg-amber-100 text-left">
+                        <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        </svg>
+                        <span>Kembali ke Mode Admin</span>
+                    </button>
+                </form>
+            @endif
 
             <form method="POST" action="{{ route('logout') }}" class="m-0">
                 @csrf

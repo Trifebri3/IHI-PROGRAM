@@ -610,6 +610,8 @@ Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name
 Route::middleware(['auth'])->group(function () {
     Route::get('/sso/elearning', [SSOController::class, 'redirectToElearning'])->name('sso.elearning');
     Route::get('/sso/alumni', [SSOController::class, 'redirectToAlumni'])->name('sso.alumni');
+    Route::post('/mode/switch-participant', [DashboardController::class, 'switchToParticipant'])->name('mode.switch.participant');
+    Route::post('/mode/switch-admin', [DashboardController::class, 'switchToAdmin'])->name('mode.switch.admin');
 });
 
 

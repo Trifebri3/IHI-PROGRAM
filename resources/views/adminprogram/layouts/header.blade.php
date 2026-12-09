@@ -17,8 +17,20 @@
                 </a>
             </div>
 
-            <!-- Kanan (Desktop & Mobile): Notifikasi & Tombol Profil Premium -->
+            <!-- Kanan (Desktop & Mobile): Switch Mode, Notifikasi & Tombol Profil Premium -->
             <div class="flex items-center gap-2 sm:gap-3">
+                <form method="POST" action="{{ route('mode.switch.participant') }}" class="m-0">
+                    @csrf
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 transition-all shadow-xs"
+                            title="Beralih ke tampilan Mode User Biasa (Peserta)">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                        </svg>
+                        <span class="hidden sm:inline">Mode User Biasa</span>
+                    </button>
+                </form>
+
                 @include('components.notification-bell')
 
                 <div class="relative">
@@ -73,6 +85,13 @@
                         <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium">
                             Pengaturan Akun
                         </a>
+
+                        <form method="POST" action="{{ route('mode.switch.participant') }}">
+                            @csrf
+                            <button type="submit" class="block w-full px-4 py-2 text-sm text-left text-emerald-700 hover:bg-emerald-50 font-bold">
+                                Switch ke User Biasa
+                            </button>
+                        </form>
 
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -152,6 +171,16 @@
                 </svg>
                 <span>Pengaturan Akun</span>
             </a>
+
+            <form method="POST" action="{{ route('mode.switch.participant') }}">
+                @csrf
+                <button type="submit" class="flex w-full items-center space-x-3 px-3 py-3 text-sm font-bold text-emerald-700 rounded-xl hover:bg-emerald-50 active:bg-emerald-100 text-left">
+                    <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                    </svg>
+                    <span>Switch ke Mode User Biasa</span>
+                </button>
+            </form>
 
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

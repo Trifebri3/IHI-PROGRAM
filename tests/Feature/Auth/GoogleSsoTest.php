@@ -400,4 +400,39 @@ class GoogleSsoTest extends TestCase
             $callback->headers->get('Location')
         );
     }
+
+    public function test_admins_can_switch_to_participant_mode_and_back_to_admin_mode(): void
+    {
+        $this->withoutVite();
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Admin Program', 'guard_name' => 'web']);
+        $admin = User::factory()->create(['email' => 'switch@instituthijauindonesia.or.id']);
+        $admin->assignRole('Admin Program');
+
+        // 1. Switch ke Mode User Biasa
+        $this->actingAs($admin)
+            ->post(route('mode.switch.participant'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('view_as_participant', true);
+
+        // 2. Dashboard merender view pesertabiasa.dashboard dengan tombol Kembali ke Mode Admin
+        $this->actingAs($admin)
+            ->withSession(['view_as_participant' => true])
+            ->get(route('dashboard'))
+            ->assertStatus(200)
+            ->assertViewIs('pesertabiasa.dashboard')
+            ->assertSee('Kembali ke Mode Admin');
+
+        // 3. Switch kembali ke Mode Admin
+        $this->actingAs($admin)
+            ->withSession(['view_as_participant' => true])
+            ->post(route('mode.switch.admin'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionMissing('view_as_participant');
+
+        // 4. User biasa tidak boleh memanggil switch mode
+        $student = User::factory()->create();
+        $this->actingAs($student)
+            ->post(route('mode.switch.participant'))
+            ->assertStatus(403);
+    }
 }
