@@ -347,6 +347,8 @@ Route::prefix('superadmin')
         Route::get('/events/{id}/recap/print', [SuperEventController::class, 'printRecap'])->name('events.recap.print');
         Route::get('/events/scan-checkin/{ticket_number}', [SuperEventController::class, 'scanCheckin'])->name('events.scan-checkin');
         Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
+        Route::post('/events/{id}/certificate/toggle', [SuperEventController::class, 'toggleCertificateRelease'])->name('events.certificate.toggle');
+        Route::post('/events/{id}/certificate/redeem-settings', [SuperEventController::class, 'updateCertificateRedeemSettings'])->name('events.certificate.redeem_settings');
         Route::post('/events/{id}/pricing-status', [SuperEventController::class, 'updatePricingAndStatus'])->name('events.pricing.update');
         Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
         Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
@@ -725,6 +727,8 @@ Route::prefix('event-admin')->name('eventadmin.')->middleware(['auth', 'verified
     Route::get('/events/{id}/recap/print', [SuperEventController::class, 'printRecap'])->name('events.recap.print');
     Route::get('/events/scan-checkin/{ticket_number}', [SuperEventController::class, 'scanCheckin'])->name('events.scan-checkin');
     Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
+    Route::post('/events/{id}/certificate/toggle', [SuperEventController::class, 'toggleCertificateRelease'])->name('events.certificate.toggle');
+    Route::post('/events/{id}/certificate/redeem-settings', [SuperEventController::class, 'updateCertificateRedeemSettings'])->name('events.certificate.redeem_settings');
     Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
     Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
     Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');

@@ -283,6 +283,10 @@ class SuperEventController extends Controller
         $event = Event::findOrFail($id);
         $this->authorizeEventAccess($event);
 
+        if (!$event->is_certificate_open) {
+            $event->update(['is_certificate_open' => true]);
+        }
+
         $attendees = EventRegistration::where('event_id', $event->id)
             ->whereNotNull('attended_at')
             ->get();
@@ -460,16 +464,25 @@ public function deleteAttendanceFormSchema($id, $index)
             $registration->update(['attended_at' => now()]);
         }
 
-        $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+        $certResult = null;
+        $event = $registration->event;
+        if ($event && $event->is_certificate_open && $event->auto_share_certificate) {
+            $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+        }
 
         if ($request->wantsJson() || $request->ajax()) {
+            $message = ($event && $event->is_certificate_open && $event->auto_share_certificate)
+                ? "Absensi {$name} ({$ticketNumber}) berhasil dicatat & piagam otomatis diterbitkan!"
+                : "Absensi {$name} ({$ticketNumber}) berhasil dicatat! Sertifikat dapat diklaim setelah kegiatan selesai.";
+
             return response()->json([
                 'success' => true,
                 'already_attended' => false,
                 'name' => $name,
                 'ticket' => $ticketNumber,
                 'certificate_token' => $certResult['token'] ?? null,
-                'message' => "Absensi {$name} ({$ticketNumber}) berhasil dicatat & piagam otomatis diterbitkan!"
+                'certificate_released' => (bool) ($event && $event->is_certificate_open && $event->auto_share_certificate),
+                'message' => $message,
             ]);
         }
 
@@ -493,6 +506,54 @@ public function deleteAttendanceFormSchema($id, $index)
         ]);
 
         return redirect()->route('superadmin.events.dashboard', $id)->with('success', 'Metode & Kebijakan Absensi berhasil diperbarui!');
+    }
+
+    public function toggleCertificateRelease($id)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $opening = !$event->is_certificate_open;
+        $data = ['is_certificate_open' => $opening];
+
+        if ($opening && empty($event->certificate_redeem_token)) {
+            $data['certificate_redeem_token'] = $event->attendance_token ?: ('CERT-' . strtoupper(substr(md5(uniqid('', true)), 0, 5)));
+        }
+
+        $event->update($data);
+
+        $msg = $opening
+            ? 'Kegiatan ditandai selesai & tautan klaim/redeem sertifikat resmi dibuka! Token Redeem: ' . ($event->fresh()->certificate_redeem_token ?? '-')
+            : 'Klaim/redeem sertifikat ditutup sementara.';
+
+        return redirect()->back()->with('success', $msg);
+    }
+
+    public function updateCertificateRedeemSettings(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $validated = $request->validate([
+            'certificate_redeem_mode' => 'required|in:token,survey,both,either',
+            'certificate_redeem_token' => 'nullable|string|max:64',
+        ]);
+
+        $mode = $validated['certificate_redeem_mode'];
+        $token = trim((string) ($validated['certificate_redeem_token'] ?? ''));
+
+        if (in_array($mode, ['token', 'both', 'either'], true) && $token === '') {
+            $token = $event->certificate_redeem_token
+                ?: ($event->attendance_token ?: ('CERT-' . strtoupper(substr(md5(uniqid('', true)), 0, 5))));
+        }
+
+        $event->update([
+            'certificate_redeem_mode' => $mode,
+            'certificate_redeem_token' => $token !== '' ? strtoupper($token) : $event->certificate_redeem_token,
+            'is_certificate_open' => $request->boolean('is_certificate_open'),
+        ]);
+
+        return redirect()->back()->with('success', 'Pengaturan syarat redeem sertifikat berhasil disimpan!');
     }
 
     public function showScanner($id)

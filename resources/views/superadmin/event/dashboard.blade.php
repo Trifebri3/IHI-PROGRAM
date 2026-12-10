@@ -647,23 +647,67 @@
                 </form>
             </div>
 
-            <!-- Piagam Digital -->
+            <!-- Piagam Digital & Redeem Pasca-Kegiatan -->
+            @php
+                $certRoutePrefix = request()->routeIs('eventadmin.*') ? 'eventadmin' : 'superadmin';
+                $redeemMode = $event->certificate_redeem_mode ?: 'both';
+            @endphp
             <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
                 <div class="border-b border-slate-100 pb-3">
-                    <h3 class="text-sm font-black text-slate-900">3. Template &amp; Auto-Share Piagam</h3>
-                    <p class="text-xs text-slate-400 mt-1">Piagam digital otomatis diterbitkan saat peserta hadir. Anda dapat menambahkan file PNG atau tautan eksternal.</p>
+                    <h3 class="text-sm font-black text-slate-900">3. Rilis Sertifikat &amp; Syarat Redeem</h3>
+                    <p class="text-xs text-slate-400 mt-1">Sertifikat hanya bisa diklaim setelah kegiatan selesai &amp; gerbang sertifikat dibuka.</p>
                 </div>
 
-                <div class="p-3 rounded-xl border text-center bg-slate-50 border-slate-200 text-xs">
-                    @if($event->certificate_template_path)
-                        <span class="text-emerald-700 font-bold block">Template Gambar Aktif</span>
-                        <a href="{{ asset('storage/' . $event->certificate_template_path) }}" target="_blank" class="text-[11px] text-slate-500 underline">Lihat Template</a>
-                    @else
-                        <span class="text-slate-500 font-semibold">Menggunakan Piagam Digital Bawaan IHI</span>
+                <!-- Status Rilis Sertifikat -->
+                <div class="p-4 rounded-2xl border text-center space-y-2 {{ $event->is_certificate_open ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50/70 border-amber-200' }}">
+                    <span class="text-[10px] font-black uppercase tracking-widest block {{ $event->is_certificate_open ? 'text-emerald-700' : 'text-amber-700' }}">
+                        {{ $event->is_certificate_open ? 'Kegiatan Selesai — Klaim Sertifikat Dibuka' : 'Kegiatan Berlangsung — Sertifikat Terkunci' }}
+                    </span>
+                    @if($event->is_certificate_open && $event->certificate_redeem_token)
+                        <div class="text-[10px] font-bold text-slate-500">Token Redeem Sertifikat:</div>
+                        <span class="text-lg font-mono font-black text-emerald-900 tracking-widest block bg-white py-1.5 px-4 rounded-xl border border-emerald-300 w-fit mx-auto select-all">
+                            {{ $event->certificate_redeem_token }}
+                        </span>
                     @endif
+                    <form action="{{ route($certRoutePrefix . '.events.certificate.toggle', $event->id) }}" method="POST" class="pt-1">
+                        @csrf
+                        <button type="submit" class="w-full py-2.5 text-[11px] font-black text-white rounded-xl uppercase tracking-wider cursor-pointer {{ $event->is_certificate_open ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700' }}">
+                            {{ $event->is_certificate_open ? 'Tutup Klaim Sertifikat' : 'Tandai Selesai & Buka Sertifikat' }}
+                        </button>
+                    </form>
                 </div>
 
-                <form action="{{ route('superadmin.events.certificate.upload', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
+                <!-- Link Redeem Sertifikat Publik -->
+                <div class="space-y-1.5">
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block">Tautan Redeem Sertifikat Peserta</label>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" readonly id="public-redeem-link" value="{{ route('public.events.attendance', $event->id) }}" class="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-mono text-slate-600">
+                        <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('public-redeem-link').value)" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">Salin</button>
+                    </div>
+                </div>
+
+                <!-- Syarat Redeem (Token / Angket Survey Kepuasan / Keduanya / Salah Satu) -->
+                <form action="{{ route($certRoutePrefix . '.events.certificate.redeem_settings', $event->id) }}" method="POST" class="space-y-2.5 pt-2 border-t border-slate-100">
+                    @csrf
+                    <input type="hidden" name="is_certificate_open" value="{{ $event->is_certificate_open ? '1' : '0' }}">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase block">Syarat Redeem Sertifikat</label>
+                    <select name="certificate_redeem_mode" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 bg-white">
+                        <option value="token" {{ $redeemMode === 'token' ? 'selected' : '' }}>Wajib Masukkan Token</option>
+                        <option value="survey" {{ $redeemMode === 'survey' ? 'selected' : '' }}>Wajib Isi Angket / Survey Kepuasan</option>
+                        <option value="both" {{ $redeemMode === 'both' ? 'selected' : '' }}>Wajib Keduanya (Token + Angket/Survey)</option>
+                        <option value="either" {{ $redeemMode === 'either' ? 'selected' : '' }}>Salah Satu (Token ATAU Angket/Survey)</option>
+                    </select>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Kode Token Redeem (Opsional/Auto)</label>
+                        <input type="text" name="certificate_redeem_token" value="{{ $event->certificate_redeem_token }}" placeholder="Otomatis dibuat jika kosong" class="w-full p-2 border border-slate-200 rounded-xl text-xs font-mono uppercase bg-white">
+                    </div>
+                    <button type="submit" class="w-full py-2 bg-slate-800 hover:bg-black text-white font-bold text-[11px] rounded-xl uppercase tracking-wider cursor-pointer">
+                        Simpan Syarat Redeem
+                    </button>
+                </form>
+
+                <!-- Upload Template / Link Eksternal -->
+                <form action="{{ route('superadmin.events.certificate.upload', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-2.5 pt-2 border-t border-slate-100">
                     @csrf
                     <div>
                         <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Base Template PNG (Opsional)</label>

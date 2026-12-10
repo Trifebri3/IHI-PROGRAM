@@ -483,93 +483,164 @@ class PublicEventController extends Controller
             'name' => $name,
             'email' => $email,
             'ticket_number' => $ticket,
-            'already_attended' => !is_null($registration->attended_at)
+            'already_attended' => !is_null($registration->attended_at),
+            'certificate_redeemed' => !is_null($registration->certificate_redeemed_at),
+            'certificate_token' => $registration->certificate_token,
         ]);
     }
 
     public function submitAttendance(Request $request, $id)
     {
         $event = Event::findOrFail($id);
-        
+        $isRedeemMode = (bool) $event->is_certificate_open;
+
+        if (!$isRedeemMode && $event->attendance_method !== 'form') {
+            return redirect()->back()->with('error', 'Kegiatan belum selesai dan absensi mandiri formulir tidak diaktifkan.');
+        }
+
         $rules = [];
         $registration = null;
-        $ticket = null;
+        $ticket = trim((string) $request->input('ticket_number', ''));
 
-        if ($event->attendance_require_ticket) {
-            $request->validate(['ticket_number' => 'required|string']);
-            $ticket = trim($request->ticket_number);
-            $registration = EventRegistration::where('event_id', $id)
-                ->where('ticket_number', $ticket)
-                ->first();
-            if (!$registration) {
-                return redirect()->back()->with('error', 'Nomor tiket tidak terdaftar untuk event ini.')->withInput();
+        if ($event->attendance_require_ticket || $ticket !== '') {
+            if ($event->attendance_require_ticket && $ticket === '') {
+                return redirect()->back()->with('error', 'Harap masukkan nomor tiket pendaftaran Anda.')->withInput();
+            }
+
+            if ($ticket !== '') {
+                $registration = EventRegistration::where('event_id', $id)
+                    ->where('ticket_number', $ticket)
+                    ->first();
+                if (!$registration && $event->attendance_require_ticket) {
+                    return redirect()->back()->with('error', 'Nomor tiket tidak terdaftar untuk event ini.')->withInput();
+                }
+            }
+        }
+
+        if (!$registration && !auth()->check()) {
+            $rules['guest_name'] = 'required|string|max:255';
+            $rules['guest_email'] = 'required|email|max:255';
+            $rules['guest_phone'] = 'required|string|max:20';
+        }
+
+        $redeemMode = $event->certificate_redeem_mode ?: 'both';
+        $redeemChoice = $request->input('redeem_choice', 'both'); // dipakai saat mode 'either' ('token' atau 'survey')
+
+        $needsToken = false;
+        $needsSurvey = false;
+
+        if ($isRedeemMode) {
+            if ($redeemMode === 'token') {
+                $needsToken = true;
+            } elseif ($redeemMode === 'survey') {
+                $needsSurvey = true;
+            } elseif ($redeemMode === 'both') {
+                $needsToken = true;
+                $needsSurvey = true;
+            } elseif ($redeemMode === 'either') {
+                $needsToken = $redeemChoice === 'token';
+                $needsSurvey = $redeemChoice !== 'token';
             }
         } else {
-            // Open self-attendance (Google Form Style)
-            if (!auth()->check()) {
-                $rules['guest_name'] = 'required|string|max:255';
-                $rules['guest_email'] = 'required|email|max:255';
-                $rules['guest_phone'] = 'required|string|max:20';
-            }
+            $needsSurvey = true;
         }
 
-        // Validate custom attendance schema fields if any
+        if ($needsToken) {
+            $rules['redeem_token'] = 'required|string|max:64';
+        }
+
+        // Validate custom attendance/survey schema fields if needed
         $schema = $event->attendance_form_schema ?? [];
+        $usingDefaultSurvey = $needsSurvey && empty($schema);
 
-        foreach ($schema as $idx => $field) {
-            $fieldName = 'field_' . $idx;
-            $fieldLabel = $field['name'];
-            $fieldType = $field['type'];
-            $isRequired = isset($field['required']) && $field['required'];
+        if ($usingDefaultSurvey) {
+            $rules['survey_rating'] = 'required|integer|min:1|max:5';
+            $rules['survey_feedback'] = 'required|string|min:5|max:1000';
+        } elseif ($needsSurvey) {
+            foreach ($schema as $idx => $field) {
+                $fieldName = 'field_' . $idx;
+                $fieldType = $field['type'] ?? 'text';
+                $isRequired = !empty($field['required']);
 
-            if ($fieldType === 'file') {
-                if ($isRequired) {
-                    $rules[$fieldName] = 'required|file|max:5120';
+                if ($fieldType === 'file') {
+                    $rules[$fieldName] = ($isRequired ? 'required' : 'nullable') . '|file|max:5120';
                 } else {
-                    $rules[$fieldName] = 'nullable|file|max:5120';
-                }
-            } else {
-                $validationType = $fieldType === 'number' ? 'numeric' : 'string';
-                if ($isRequired) {
-                    $rules[$fieldName] = 'required|' . $validationType;
-                } else {
-                    $rules[$fieldName] = 'nullable|' . $validationType;
+                    $validationType = $fieldType === 'number' ? 'numeric' : 'string';
+                    $rules[$fieldName] = ($isRequired ? 'required' : 'nullable') . '|' . $validationType;
                 }
             }
         }
 
-        $validated = $request->validate($rules);
+        $request->validate($rules);
 
-        // Process answers
+        if ($needsToken) {
+            $expectedToken = strtoupper(trim((string) ($event->certificate_redeem_token ?: $event->attendance_token)));
+            $submittedToken = strtoupper(trim((string) $request->input('redeem_token')));
+            if ($expectedToken === '' || !hash_equals($expectedToken, $submittedToken)) {
+                return redirect()->back()
+                    ->with('error', 'Kode token redeem sertifikat tidak valid. Silakan periksa kembali kode dari panitia.')
+                    ->withInput();
+            }
+        }
+
+        // Process survey/attendance answers
         $formValues = [];
-        foreach ($schema as $idx => $field) {
-            $fieldName = 'field_' . $idx;
-            $fieldLabel = $field['name'];
-            $fieldType = $field['type'];
-
-            $val = null;
-            if ($request->hasFile($fieldName)) {
-                $val = $request->file($fieldName)->store('event_attendance_files/' . $id, 'public');
-            } else {
-                $val = $request->input($fieldName);
-            }
-
+        if ($usingDefaultSurvey) {
             $formValues[] = [
-                'label' => $fieldLabel,
-                'type' => $fieldType,
-                'value' => $val
+                'label' => 'Penilaian Kepuasan Kegiatan (1-5)',
+                'type' => 'number',
+                'value' => $request->input('survey_rating'),
             ];
+            $formValues[] = [
+                'label' => 'Kesan, Masukan & Saran Kegiatan',
+                'type' => 'textarea',
+                'value' => $request->input('survey_feedback'),
+            ];
+        } elseif ($needsSurvey) {
+            foreach ($schema as $idx => $field) {
+                $fieldName = 'field_' . $idx;
+                $fieldLabel = $field['name'];
+                $fieldType = $field['type'] ?? 'text';
+
+                $val = $request->hasFile($fieldName)
+                    ? $request->file($fieldName)->store('event_attendance_files/' . $id, 'public')
+                    : $request->input($fieldName);
+
+                $formValues[] = [
+                    'label' => $fieldLabel,
+                    'type' => $fieldType,
+                    'value' => $val,
+                ];
+            }
         }
 
-        if ($event->attendance_require_ticket) {
-            // Save attendance
-            $registration->update([
-                'attended_at' => now(),
-                'attendance_form_values' => $formValues
-            ]);
+        // Cari registrasi existing bila belum ditemukan lewat nomor tiket
+        if (!$registration) {
+            if (auth()->check()) {
+                $registration = EventRegistration::where('event_id', $id)
+                    ->where('user_id', auth()->id())
+                    ->first();
+            } elseif ($request->filled('guest_email')) {
+                $registration = EventRegistration::where('event_id', $id)
+                    ->where('guest_email', trim((string) $request->guest_email))
+                    ->first();
+            }
+        }
+
+        if ($registration) {
+            $updateData = [
+                'attended_at' => $registration->attended_at ?? now(),
+                'is_eligible_for_certificate' => $isRedeemMode ? true : $registration->is_eligible_for_certificate,
+            ];
+            if (!empty($formValues)) {
+                $updateData['attendance_form_values'] = $formValues;
+            }
+            if ($isRedeemMode) {
+                $updateData['certificate_redeemed_at'] = now();
+            }
+            $registration->update($updateData);
             $ticket = $registration->ticket_number;
         } else {
-            // Create a registration + checkin on the fly
             do {
                 $ticket = 'IHI-EVT-SELF-' . strtoupper(Str::random(6));
             } while (EventRegistration::where('ticket_number', $ticket)->exists());
@@ -577,22 +648,30 @@ class PublicEventController extends Controller
             $registration = EventRegistration::create([
                 'event_id' => $id,
                 'user_id' => auth()->check() ? auth()->id() : null,
-                'guest_name' => auth()->check() ? null : trim($request->guest_name),
-                'guest_email' => auth()->check() ? null : trim($request->guest_email),
-                'guest_phone' => auth()->check() ? null : trim($request->guest_phone),
+                'guest_name' => auth()->check() ? null : trim((string) $request->guest_name),
+                'guest_email' => auth()->check() ? null : trim((string) $request->guest_email),
+                'guest_phone' => auth()->check() ? null : trim((string) $request->guest_phone),
                 'ticket_number' => $ticket,
                 'attended_at' => now(),
                 'form_values' => [],
-                'attendance_form_values' => $formValues
+                'attendance_form_values' => $formValues,
+                'is_eligible_for_certificate' => $isRedeemMode,
+                'certificate_redeemed_at' => $isRedeemMode ? now() : null,
             ]);
         }
 
-        $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+        $certResult = null;
+        if ($isRedeemMode || $event->auto_share_certificate) {
+            $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+        }
 
         $name = $registration->user ? $registration->user->name : $registration->guest_name;
+        $successMsg = $isRedeemMode
+            ? 'Redeem berhasil! Sertifikat digital Anda telah diterbitkan dan dapat langsung diunduh.'
+            : 'Absensi Anda berhasil terekam! Sertifikat akan tersedia setelah kegiatan selesai.';
 
         return redirect()->back()->with([
-            'success' => 'Absensi & evaluasi Anda berhasil terekam! Piagam digital otomatis diterbitkan & dikirim.',
+            'success' => $successMsg,
             'claimed' => true,
             'ticket_number' => $ticket,
             'attendee_name' => $name,

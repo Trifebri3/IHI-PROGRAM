@@ -14,7 +14,7 @@ class EventRegistration extends Model
         'payment_proof_path', 'payment_submitted_at', 'payment_rejection_note',
         'paid_at', 'wa_sent_at', 'email_sent_at', 'invitation_sent_at',
         'attendance_form_values', 'is_eligible_for_certificate',
-        'certificate_token', 'certificate_shared_at'
+        'certificate_token', 'certificate_shared_at', 'certificate_redeemed_at'
     ];
 
     protected $casts = [
@@ -27,6 +27,7 @@ class EventRegistration extends Model
         'email_sent_at' => 'datetime',
         'invitation_sent_at' => 'datetime',
         'certificate_shared_at' => 'datetime',
+        'certificate_redeemed_at' => 'datetime',
         'is_eligible_for_certificate' => 'boolean',
         'total_amount' => 'integer',
     ];
