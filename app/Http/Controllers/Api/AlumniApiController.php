@@ -148,6 +148,7 @@ class AlumniApiController extends Controller
 
         $users = \App\Models\User::with(['alumniProfile', 'userProfile'])
             ->whereIn('id', $allUserIds)
+            ->whereDoesntHave('roles', fn ($rq) => $rq->whereIn('name', ['Super Admin', 'Admin Program']))
             ->orderBy('id')
             ->get();
 

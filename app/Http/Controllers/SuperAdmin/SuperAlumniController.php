@@ -44,6 +44,9 @@ class SuperAlumniController extends Controller
 
         $alumniQuery = UserAlumni::with(['user.alumniProfile', 'alumniProgram.program'])
             ->where('verification_status', 'approved')
+            ->whereHas('user', function ($uq) {
+                $uq->whereDoesntHave('roles', fn ($rq) => $rq->whereIn('name', ['Super Admin', 'Admin Program']));
+            })
             ->latest();
 
         if ($q !== '') {
@@ -74,7 +77,10 @@ class SuperAlumniController extends Controller
         $years = AlumniProgram::distinct()->orderByDesc('year')->pluck('year')->filter();
 
         $stats = [
-            'total_alumni' => UserAlumni::where('verification_status', 'approved')->distinct('user_id')->count('user_id'),
+            'total_alumni' => UserAlumni::where('verification_status', 'approved')
+                ->whereHas('user', fn ($uq) => $uq->whereDoesntHave('roles', fn ($rq) => $rq->whereIn('name', ['Super Admin', 'Admin Program'])))
+                ->distinct('user_id')
+                ->count('user_id'),
             'total_piagam' => (class_exists(PiagamCertificate::class) ? PiagamCertificate::count() : 0) + AlumniCertificate::count(),
             'pending_verifications' => AlumniVerificationRequest::where('status', 'pending')->count(),
             'total_programs' => AlumniProgram::count(),
@@ -217,6 +223,7 @@ class SuperAlumniController extends Controller
 
         $rows = UserAlumni::with(['user.alumniProfile', 'alumniProgram.program'])
             ->where('verification_status', 'approved')
+            ->whereHas('user', fn ($uq) => $uq->whereDoesntHave('roles', fn ($rq) => $rq->whereIn('name', ['Super Admin', 'Admin Program'])))
             ->orderBy('user_id')
             ->get();
 
