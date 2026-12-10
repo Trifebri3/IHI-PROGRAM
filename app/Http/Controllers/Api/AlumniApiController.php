@@ -18,6 +18,19 @@ class AlumniApiController extends Controller
         $user = $request->user();
         $user->load('alumniProfile');
 
+        $hasApprovedAlumni = UserAlumni::where('user_id', $user->id)
+            ->where('verification_status', 'approved')
+            ->exists();
+
+        $hasCertificate = AlumniCertificate::where('user_id', $user->id)->exists();
+
+        $hasPassedPiagam = \Illuminate\Support\Facades\DB::table('registrations')
+            ->where('user_id', $user->id)
+            ->where('status', 'passed')
+            ->exists();
+
+        $isVerifiedAlumni = $hasApprovedAlumni || $hasCertificate || $hasPassedPiagam;
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -28,6 +41,8 @@ class AlumniApiController extends Controller
                 'role' => AuthController::resolveUserRole($user),
                 'roles' => $user->getRoleNames()->values()->all(),
                 'status' => $user->status,
+                'has_piagam' => $hasCertificate || $hasPassedPiagam,
+                'is_verified_alumni' => $isVerifiedAlumni,
                 'alumni_profile' => $user->alumniProfile ? [
                     'alumni_number' => $user->alumniProfile->alumni_number,
                     'uuid' => $user->alumniProfile->uuid,
