@@ -387,4 +387,70 @@ class EventTicketingModuleTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Event Katalog Peserta');
     }
+
+    public function test_peserta_event_room_displays_ticket_qr_online_link_and_issues_piagam_on_token_attendance(): void
+    {
+        $this->ensureRoles();
+        Http::fake(['https://api.fonnte.com/*' => Http::response(['status' => true], 200)]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('Peserta');
+
+        $event = Event::create([
+            'title' => 'Seminar AIoT Nasional',
+            'event_category' => 'seminar',
+            'event_mode' => 'online',
+            'location' => 'Zoom Meeting',
+            'online_meeting_link' => 'https://zoom.us/j/123456789',
+            'event_date' => now()->addDays(2)->toDateString(),
+            'event_time' => '10:00',
+            'quota' => 50,
+            'ticket_price' => 0,
+            'status' => 'published',
+            'registration_type' => 'public',
+            'is_attendance_open' => true,
+            'attendance_token' => 'EVT-9999',
+            'form_schema' => [],
+        ]);
+
+        // Daftar melalui endpoint peserta
+        $this->actingAs($user)
+            ->withoutVite()
+            ->withoutMiddleware([
+                \App\Http\Middleware\EnsureProfileCompleted::class,
+                \App\Http\Middleware\CheckProfileCompletion::class,
+            ])
+            ->post(route('events.register.store', $event->id), [])
+            ->assertRedirect(route('events.dashboard', $event->id));
+
+        $reg = EventRegistration::where('user_id', $user->id)->where('event_id', $event->id)->firstOrFail();
+        $this->assertNotNull($reg->ticket_number);
+
+        // Ruang Event menampilkan nomor tiket & link meeting online
+        $this->actingAs($user)
+            ->withoutVite()
+            ->withoutMiddleware([
+                \App\Http\Middleware\EnsureProfileCompleted::class,
+                \App\Http\Middleware\CheckProfileCompletion::class,
+            ])
+            ->get(route('events.dashboard', $event->id))
+            ->assertStatus(200)
+            ->assertSee($reg->ticket_number)
+            ->assertSee('https://zoom.us/j/123456789');
+
+        // Isi token presensi -> otomatis terbit certificate_token
+        $this->actingAs($user)
+            ->withoutVite()
+            ->withoutMiddleware([
+                \App\Http\Middleware\EnsureProfileCompleted::class,
+                \App\Http\Middleware\CheckProfileCompletion::class,
+            ])
+            ->post(route('events.attendance.verify', $event->id), [
+                'token_input' => 'EVT-9999',
+            ])->assertRedirect(route('events.dashboard', $event->id));
+
+        $reg->refresh();
+        $this->assertNotNull($reg->attended_at);
+        $this->assertNotNull($reg->certificate_token);
+    }
 }

@@ -1,95 +1,146 @@
 @extends('pesertabiasa.layouts.app')
 
-@section('title', 'Dashboard Portal Event')
+@section('title', 'Ruang Event - ' . $event->title)
 
 @section('content')
-<div class="py-6 max-w-5xl mx-auto space-y-6 px-4 sm:px-6">
+<div class="py-6 max-w-6xl mx-auto space-y-6 px-4 sm:px-6">
 
-    <!-- Top Info Card -->
-    <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 rounded-3xl shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-            <span class="text-[9px] font-mono tracking-widest uppercase font-black bg-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-md border border-emerald-500/30">Privileged Event Room</span>
-            <h1 class="text-2xl font-black mt-2.5 tracking-tight">{{ $event->title }}</h1>
-            <p class="text-xs text-slate-400 mt-1">Sesi Pelaksanaan: Jadwal {{ date('d M Y', strtotime($event->event_date)) }} Pukul {{ $event->event_time }} WIB</p>
+    <!-- Header Acara -->
+    <div class="bg-gradient-to-r from-slate-900 via-emerald-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div class="space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-black tracking-widest uppercase bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-500/30">
+                    {{ strtoupper($event->event_category ?? 'EVENT') }} &bull; {{ strtoupper($event->event_mode ?? 'OFFLINE') }}
+                </span>
+                @if($myRegistration->ticket_number)
+                    <span class="text-[10px] font-mono font-bold bg-white/10 text-white px-3 py-1 rounded-full">
+                        Tiket: {{ $myRegistration->ticket_number }}
+                    </span>
+                @endif
+            </div>
+            <h1 class="text-2xl font-black tracking-tight">{{ $event->title }}</h1>
+            <p class="text-xs text-slate-300">
+                Jadwal: {{ date('d M Y', strtotime($event->event_date)) }} pukul {{ $event->event_time }} WIB &bull; Lokasi: {{ $event->location }}
+            </p>
         </div>
-        <a href="{{ route('events.catalog') }}" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-xl border border-slate-600 transition-colors">&larr; Kembali ke Katalog</a>
+
+        <div class="flex flex-wrap gap-2 shrink-0">
+            @if(!empty($event->online_meeting_link) && in_array($myRegistration->payment_status, ['free', 'paid'], true))
+                <a href="{{ $event->online_meeting_link }}" target="_blank" class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs rounded-xl transition">
+                    Masuk Meeting Online &rarr;
+                </a>
+            @endif
+            <a href="{{ route('events.catalog') }}" class="px-4 py-2.5 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs rounded-xl border border-slate-600 transition">
+                &larr; Kembali ke Katalog
+            </a>
+        </div>
     </div>
 
-    <!-- Alert Sistem -->
-    @if(session('success'))
-        <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold shadow-3xs">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-semibold shadow-3xs">
-            {{ session('error') }}
+    @if(in_array($myRegistration->payment_status, ['pending', 'waiting_approval'], true))
+        <div class="p-6 bg-amber-50 border border-amber-200 rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <h2 class="text-sm font-black text-amber-900">
+                    {{ $myRegistration->payment_status === 'waiting_approval' ? 'Bukti Pembayaran Menunggu ACC Admin' : 'Pembayaran Tiket Belum Diselesaikan' }}
+                </h2>
+                <p class="text-xs text-amber-800/80">
+                    E-Tiket QR, Link Meeting Online, dan Presensi akan aktif otomatis setelah pembayaran disetujui (ACC) oleh panitia.
+                </p>
+            </div>
+            <a href="{{ route('public.events.checkout', $myRegistration->ticket_number) }}" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black uppercase tracking-wider shrink-0">
+                {{ $myRegistration->payment_status === 'waiting_approval' ? 'Lihat Status Verifikasi' : 'Bayar & Unggah Bukti' }} &rarr;
+            </a>
         </div>
     @endif
 
     <!-- Layout Utama Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        <!-- KOLOM KIRI: GERBANG PRESENSI & SERTIFIKAT -->
-        <div class="md:col-span-1 space-y-6">
+        <!-- KOLOM KIRI: E-TIKET QR, PRESENSI & PIAGAM -->
+        <div class="lg:col-span-1 space-y-6">
+
+            <!-- Kartu E-Tiket & QR Code -->
+            @if(!empty($myRegistration->ticket_number) && in_array($myRegistration->payment_status, ['free', 'paid'], true))
+                <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-4 text-center">
+                    <div class="border-b border-slate-100 pb-2 text-left">
+                        <h3 class="text-sm font-black text-slate-900">E-Tiket &amp; QR Check-In</h3>
+                        <p class="text-[11px] text-slate-400">Tunjukkan QR ini ke petugas saat hadir atau simpan nomor tiket Anda.</p>
+                    </div>
+                    @if(!empty($qrCodeUri))
+                        <img src="{{ $qrCodeUri }}" alt="QR Code Tiket" class="w-40 h-40 mx-auto border border-slate-200 p-2 rounded-2xl bg-white">
+                    @endif
+                    <div class="font-mono font-black text-emerald-700 text-sm">{{ $myRegistration->ticket_number }}</div>
+                    <a href="{{ route('public.events.ticket', $myRegistration->ticket_number) }}" target="_blank" class="block w-full py-2.5 bg-slate-900 hover:bg-black text-white font-bold rounded-xl text-xs uppercase tracking-wider transition">
+                        Buka Halaman E-Tiket &rarr;
+                    </a>
+                </div>
+            @endif
 
             <!-- Blok Presensi Kehadiran -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-100 flex flex-col justify-between space-y-4 shadow-2xs">
+            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 space-y-4 shadow-2xs">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-800 border-b pb-2">Gerbang Presensi Kehadiran</h3>
-                    <p class="text-xs text-slate-400 mt-2 leading-relaxed">Saat panitia atau narasumber membagikan kode unik absensi di layar seminar, masukkan kodenya ke kotak di bawah untuk mengunci lembar absensi Anda.</p>
+                    <h3 class="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">Presensi Kehadiran</h3>
+                    <p class="text-xs text-slate-400 mt-2 leading-relaxed">Catat kehadiran Anda dengan memasukkan kode token dari panitia atau melalui tautan absensi.</p>
                 </div>
 
                 @if($myRegistration->attended_at)
-                    <!-- Kondisi Sudah Absen -->
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl text-center space-y-1.5 shadow-inner">
+                    <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-center space-y-1">
                         <span class="block text-xs font-black uppercase tracking-wider text-emerald-800">Kehadiran Terverifikasi</span>
-                        <span class="block text-[10px] text-slate-400 font-mono">Timestamp: {{ date('H:i', strtotime($myRegistration->attended_at)) }} WIB</span>
+                        <span class="block text-[11px] text-emerald-700 font-mono">Tercatat pukul {{ date('H:i', strtotime($myRegistration->attended_at)) }} WIB</span>
+                    </div>
+                @elseif(in_array($myRegistration->payment_status, ['pending', 'waiting_approval'], true))
+                    <div class="p-4 bg-slate-50 border rounded-xl text-center text-xs text-slate-400">
+                        Presensi dibuka setelah status tiket lunas / di-ACC.
                     </div>
                 @else
-                    <!-- Kondisi Belum Absen -->
                     @if($event->is_attendance_open)
-                        <form action="{{ route('events.attendance.verify', $event->id) }}" method="POST" class="space-y-3 bg-amber-50/50 p-4 rounded-xl border border-amber-200">
+                        <form action="{{ route('events.attendance.verify', $event->id) }}" method="POST" class="space-y-3 bg-amber-50/50 p-4 rounded-2xl border border-amber-200">
                             @csrf
                             <label class="block text-[10px] font-black uppercase tracking-wide text-amber-900">Sesi Absensi Sedang Dibuka</label>
-                            <input type="text" name="token_input" placeholder="Ketik Kode Token (Cth: EVT-X21)" class="w-full p-2.5 border border-amber-300 rounded-xl text-xs uppercase font-mono font-bold text-center bg-white focus:ring-1 focus:ring-emerald-500 shadow-3xs" required>
-                            <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition shadow-sm">
+                            <input type="text" name="token_input" placeholder="Ketik Kode Token (Cth: EVT-X21)" class="w-full p-2.5 border border-amber-300 rounded-xl text-xs uppercase font-mono font-bold text-center bg-white" required>
+                            <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition cursor-pointer">
                                 Kunci Kehadiran Sekarang
                             </button>
                         </form>
+                    @elseif($event->attendance_method === 'form')
+                        <a href="{{ route('public.events.attendance', $event->id) }}" class="block w-full py-2.5 text-center bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider rounded-xl transition">
+                            Isi Form Absensi Mandiri &rarr;
+                        </a>
                     @else
-                        <div class="p-4 bg-slate-50 border rounded-xl text-center text-xs text-slate-400 font-medium italic">
-                            Sesi pengisian token absensi belum diaktifkan oleh operator pusat Super Admin. Link Pertemuan: <span class="font-bold text-slate-700 underline block mt-1 select-all">{{ $event->location }}</span>
+                        <div class="p-4 bg-slate-50 border rounded-2xl text-center text-xs text-slate-500 space-y-1">
+                            <span class="block">Sesi token absensi belum dibuka oleh panitia.</span>
+                            @if(!empty($event->online_meeting_link))
+                                <a href="{{ $event->online_meeting_link }}" target="_blank" class="font-bold text-emerald-700 underline block mt-1">Buka Link Meeting Online &rarr;</a>
+                            @endif
                         </div>
                     @endif
                 @endif
             </div>
 
-            <!-- Blok E-Certificate -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-2xs space-y-4">
-                <h3 class="text-sm font-bold text-slate-800 border-b pb-2">E-Certificate Penghargaan</h3>
+            <!-- Blok Piagam Digital -->
+            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-2xs space-y-4">
+                <h3 class="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">Piagam Digital</h3>
 
                 @if($myRegistration->attended_at)
-                    @if($event->certificate_template_path)
-                        <!-- Hadir + Template Tersedia -->
-                        <div class="p-4 bg-gradient-to-br from-emerald-50 to-white border border-emerald-200 rounded-2xl space-y-3 text-center">
+                    @if($myRegistration->certificate_token)
+                        <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-3 text-center">
                             <h5 class="text-xs font-black text-emerald-950 uppercase tracking-wider">Piagam Digital Anda Siap</h5>
-                            <p class="text-[11px] text-slate-500 leading-normal text-left">Kehadiran Anda tervalidasi resmi oleh sistem pusat. Silakan klik tombol di bawah untuk mencetak piagam penghargaan atas nama Anda.</p>
-                            <a href="{{ route('events.certificate.print', $event->id) }}" target="_blank" class="block w-full py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 text-white font-extrabold rounded-xl text-xs uppercase tracking-wider shadow-md hover:from-emerald-700 transition-all text-center">
-                                Unduh Piagam Resmi (.PDF)
+                            <p class="text-[11px] text-slate-600 leading-relaxed">Kehadiran Anda telah terverifikasi. Anda dapat melihat, mengunduh, dan membagikan piagam resmi Anda.</p>
+                            <a href="{{ route('public.events.certificate', $myRegistration->certificate_token) }}" target="_blank" class="block w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-extrabold rounded-xl text-xs uppercase tracking-wider hover:from-emerald-700 transition">
+                                Lihat &amp; Bagikan Piagam &rarr;
                             </a>
                         </div>
+                    @elseif($event->certificate_template_path)
+                        <a href="{{ route('events.certificate.print', $event->id) }}" target="_blank" class="block w-full py-2.5 bg-emerald-600 text-white font-extrabold rounded-xl text-xs uppercase tracking-wider text-center">
+                            Unduh Piagam Resmi &rarr;
+                        </a>
                     @else
-                        <!-- Hadir tapi Template Belum Ada -->
-                        <div class="p-4 bg-amber-50/40 border border-amber-200 rounded-xl text-xs text-amber-800 text-left font-medium leading-relaxed shadow-inner">
-                            Kehadiran Anda sukses diverifikasi sah. Namun, panitia pelaksana pusat belum melampirkan draf base gambar piagam penghargaan untuk kegiatan ini. Mohon pantau berkala.
+                        <div class="p-4 bg-amber-50/50 border border-amber-200 rounded-xl text-xs text-amber-800">
+                            Kehadiran sudah tercatat. Piagam digital sedang disiapkan panitia.
                         </div>
                     @endif
                 @else
-                    <!-- Belum Absen -->
-                    <div class="p-5 text-slate-400 italic text-xs bg-slate-50 border border-dashed rounded-2xl text-center">
-                        Dokumen sertifikat penghargaan digital hanya akan diterbitkan otomatis jika Anda sudah mengisi token absensi kehadiran yang sah pada sesi acara berlangsung.
+                    <div class="p-4 text-slate-400 text-xs bg-slate-50 border border-dashed rounded-2xl text-center">
+                        Piagam digital akan terbit otomatis setelah kehadiran Anda tercatat.
                     </div>
                 @endif
             </div>
@@ -97,30 +148,34 @@
         </div>
 
         <!-- KOLOM KANAN: DETAIL ACARA & RESUME JAWABAN -->
-        <div class="md:col-span-2 space-y-6">
+        <div class="lg:col-span-2 space-y-6">
 
             <!-- Deskripsi Info Acara -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-2xs space-y-2">
-                <h3 class="text-sm font-bold text-slate-800 border-b pb-2">Deskripsi Silabus Kegiatan</h3>
-                <div class="text-xs text-slate-650 leading-relaxed font-medium pt-1">{!! $event->description ?? 'Tidak ada ringkasan deskripsi detail.' !!}</div>
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-2xs space-y-3">
+                <h3 class="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">Deskripsi &amp; Detail Kegiatan</h3>
+                <div class="text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">{!! $event->description ?? 'Tidak ada ringkasan deskripsi detail.' !!}</div>
             </div>
 
             <!-- Resume Jawaban Registrasi -->
-            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-2xs space-y-3">
-                <h3 class="text-sm font-bold text-slate-800 border-b pb-1">Resume Lembar Jawaban Registrasi Anda</h3>
+            <div class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-2xs space-y-4">
+                <h3 class="text-sm font-black text-slate-900 border-b border-slate-100 pb-2">Ringkasan Data Pendaftaran Anda</h3>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @forelse($myRegistration->form_values ?? [] as $val)
-                        <div class="p-3 bg-slate-50/70 border border-slate-100 rounded-xl text-xs">
-                            <span class="text-slate-400 font-bold block text-[9px] uppercase tracking-wide mb-0.5">{{ $val['label'] }}</span>
-                            @if($val['type'] === 'file')
-                                <a href="{{ asset('storage/' . $val['value']) }}" target="_blank" class="text-emerald-700 font-bold underline hover:text-emerald-900 flex items-center mt-1">Unduh Lampiran Berkas Anda</a>
+                        <div class="p-3.5 bg-slate-50 border border-slate-100 rounded-2xl text-xs">
+                            <span class="text-slate-400 font-extrabold block text-[9px] uppercase tracking-wide mb-1">{{ $val['label'] ?? 'Isian' }}</span>
+                            @if(($val['type'] ?? 'text') === 'file')
+                                @if(!empty($val['value']))
+                                    <a href="{{ asset('storage/' . $val['value']) }}" target="_blank" class="text-emerald-700 font-bold underline hover:text-emerald-900">Unduh Lampiran Berkas &rarr;</a>
+                                @else
+                                    <span class="text-slate-400 italic">Tidak ada berkas</span>
+                                @endif
                             @else
-                                <span class="text-slate-800 font-extrabold text-sm">{{ $val['value'] ?? '—' }}</span>
+                                <span class="text-slate-900 font-bold text-sm">{{ $val['value'] ?? '—' }}</span>
                             @endif
                         </div>
                     @empty
-                        <p class="text-xs text-slate-400 italic col-span-2 py-1">Anda terdaftar via klaim instan sekali klik (tanpa isian form tambahan).</p>
+                        <p class="text-xs text-slate-400 italic col-span-2 py-2">Anda terdaftar langsung menggunakan data profil akun Anda.</p>
                     @endforelse
                 </div>
             </div>
