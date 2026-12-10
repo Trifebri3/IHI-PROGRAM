@@ -27,6 +27,13 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        $request->session()->put('_last_activity_at', now()->timestamp);
+        $request->session()->put('_session_ua_hash', sha1((string) $request->userAgent()));
+
+        $intended = (string) $request->session()->get('url.intended', '');
+        if ($intended !== '' && \Illuminate\Support\Str::contains($intended, ['/notifications', '/session/', '/api/', '/livewire/'])) {
+            $request->session()->forget('url.intended');
+        }
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

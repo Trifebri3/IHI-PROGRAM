@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
     // Cegah endpoint AJAX/polling (seperti /notifications/unread-count) tersimpan ke url.intended
     $middleware->redirectGuestsTo(function (\Illuminate\Http\Request $request) {
-        if ($request->expectsJson() || $request->ajax() || $request->is('notifications/*', 'session/*', 'api/*')) {
+        if ($request->expectsJson() || $request->ajax() || $request->is('notifications*', 'session/*', 'api/*')) {
             return null;
         }
 
@@ -24,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     });
 
     $middleware->web(append: [
+        \App\Http\Middleware\EnforceStrictSession::class,
         \App\Http\Middleware\CheckBlockedUser::class,
         \App\Http\Middleware\CheckMaintenanceMode::class,
         \App\Http\Middleware\ForcePasswordChange::class,
@@ -41,14 +42,23 @@ return Application::configure(basePath: dirname(__DIR__))
 })
     ->withExceptions(function (Exceptions $exceptions) {
         // Endpoint AJAX/polling yang kena sesi habis langsung balas 401 JSON (jangan redirect / simpan url.intended)
+        // Jika dibuka langsung lewat tab browser biasa, langsung arahkan ke halaman login tanpa error mentah.
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
-            if ($request->expectsJson() || $request->ajax() || $request->is('notifications/*', 'session/*', 'api/*')) {
+            if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
                 return response()->json([
                     'status' => 'error',
                     'code' => 401,
                     'message' => 'Sesi Anda telah berakhir. Silakan login kembali.',
                     'redirect' => route('login'),
-                ], 401);
+                ], 401)->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+            }
+
+            if ($request->is('notifications*', 'session/*')) {
+                if ($request->hasSession()) {
+                    $request->session()->forget('url.intended');
+                }
+                return redirect()->route('login')
+                    ->with('warning', 'Sesi Anda telah berakhir. Silakan login kembali.');
             }
         });
 
@@ -60,23 +70,37 @@ return Application::configure(basePath: dirname(__DIR__))
                 'ip' => $request->ip(),
             ]);
 
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'status' => 'error',
                     'code' => 419,
                     'message' => 'Sesi halaman telah kedaluwarsa. Silakan muat ulang atau login kembali.',
                     'redirect' => route('login'),
-                ], 419);
+                ], 419)->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
             }
 
-            if (!auth()->check()) {
-                return redirect()->route('login')
-                    ->with('warning', 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.');
+            return redirect()->route('login')
+                ->with('warning', 'Sesi Anda telah berakhir atau halaman terlalu lama terbuka. Silakan masuk kembali.');
+        });
+
+        // Tangkap HttpException 401/419 agar user web tidak melihat halaman error mentah, langsung ke login
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, \Illuminate\Http\Request $request) {
+            $status = $e->getStatusCode();
+            if (!in_array($status, [401, 419], true)) {
+                return null;
             }
 
-            return redirect()->back()
-                ->withInput($request->except('password', 'password_confirmation'))
-                ->with('warning', 'Sesi formulir sempat kedaluwarsa dan telah diperbarui otomatis. Silakan kirim ulang.');
+            if ($request->expectsJson() || $request->ajax() || $request->is('api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => $status,
+                    'message' => 'Sesi Anda telah berakhir. Silakan login kembali.',
+                    'redirect' => route('login'),
+                ], $status)->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+            }
+
+            return redirect()->route('login')
+                ->with('warning', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
         });
 
         $exceptions->report(function (Throwable $e) {

@@ -153,11 +153,16 @@ class NotificationController extends Controller
     public function unreadCount(Request $request)
     {
         if (!$request->expectsJson() && !$request->ajax()) {
-            return redirect()->route(auth()->check() ? 'dashboard' : 'login');
+            return redirect()->route(auth()->check() ? 'dashboard' : 'login')
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+                ->header('Vary', 'Accept, X-Requested-With');
         }
 
         return response()->json([
             'unread_count' => auth()->check() ? auth()->user()->unreadNotificationsCount() : 0,
-        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Vary', 'Accept, X-Requested-With');
     }
 }

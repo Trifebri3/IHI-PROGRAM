@@ -1,7 +1,7 @@
 @props([
     'protected' => false,
-    'intervalMs' => 600000, // 10 menit keep-alive saat aktif
-    'idleTimeoutMs' => 7200000, // 120 menit auto-logout bila tidak ada aktivitas
+    'intervalMs' => 180000, // 3 menit cek sesi & refresh CSRF saat aktif
+    'idleTimeoutMs' => 1800000, // 30 menit auto-logout ketat bila tidak ada aktivitas
 ])
 
 <script>
@@ -64,12 +64,33 @@
 
     window.__ihiAutoLogoutRedirect = redirectToLoginOnce;
 
-    function pingSession() {
-        if (consecutiveErrors >= 2) return;
+    // Interceptor global fetch pada halaman terproteksi: jika ada respons 401/419 atau redirect ke login, langsung arahkan ke halaman login
+    if (IS_PROTECTED && typeof window.fetch === 'function' && !window.__ihiFetchWrapped) {
+        window.__ihiFetchWrapped = true;
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = function (input, init) {
+            return originalFetch(input, init).then(function (res) {
+                try {
+                    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+                    const isSameOrigin = !urlStr || urlStr.startsWith('/') || urlStr.startsWith(window.location.origin);
+                    if (isSameOrigin && (res.status === 401 || res.status === 419)) {
+                        redirectToLoginOnce('Sesi Anda telah berakhir. Mengarahkan ke halaman login...');
+                    }
+                } catch (e) {}
+                return res;
+            });
+        };
+    }
 
+    function pingSession() {
         // Jika di halaman login/terproteksi sudah idle terlalu lama -> auto logout & arahkan login ulang
         if (IS_PROTECTED && (Date.now() - lastActivityAt) >= IDLE_TIMEOUT_MS) {
             redirectToLoginOnce('Anda tidak aktif terlalu lama. Silakan login kembali demi keamanan akun.');
+            return;
+        }
+
+        if (consecutiveErrors >= 5) {
+            consecutiveErrors = 0; // Reset agar tetap bisa cek ulang
             return;
         }
 
@@ -123,7 +144,7 @@
                 redirectToLoginOnce('Sesi Anda telah berakhir karena lama ditinggalkan. Silakan login ulang.');
                 return;
             }
-            if ((Date.now() - lastPingAt) > 300000) {
+            if ((Date.now() - lastPingAt) > 60000) {
                 pingSession();
             }
         }

@@ -194,6 +194,13 @@ class GoogleController extends Controller
             // 4. Login user ke Portal Program
             Auth::login($user, true);
             $request->session()->regenerate();
+            $request->session()->put('_last_activity_at', now()->timestamp);
+            $request->session()->put('_session_ua_hash', sha1((string) $request->userAgent()));
+
+            $intendedUrl = (string) $request->session()->get('url.intended', '');
+            if ($intendedUrl !== '' && \Illuminate\Support\Str::contains($intendedUrl, ['/notifications', '/session/', '/api/', '/livewire/'])) {
+                $request->session()->forget('url.intended');
+            }
 
             // 5. Jika login berasal dari E-Learning atau Portal Alumni, terbitkan one-time SSO token & redirect
             if ($intended === 'elearning') {
