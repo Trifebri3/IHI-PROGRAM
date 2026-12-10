@@ -363,6 +363,7 @@ Route::prefix('superadmin')
         Route::post('/analytics-engine/run-etl', [AnalyticsEngineController::class, 'runEtl'])->name('analytics.run-etl');
         Route::get('/analytics-engine/api', [AnalyticsEngineController::class, 'apiSummary'])->name('analytics.api');
         Route::get('/analytics-engine/export-metadata', [AnalyticsEngineController::class, 'exportMetadata'])->name('analytics.export-metadata');
+        Route::post('/analytics-engine/ask', [AnalyticsEngineController::class, 'askAssistant'])->name('analytics.ask');
 
 
 

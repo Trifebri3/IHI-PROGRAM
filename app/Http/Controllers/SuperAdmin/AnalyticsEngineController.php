@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiDecisionAuditLog;
 use App\Models\AnalyticsEtlSnapshot;
 use App\Models\User;
 use App\Models\UserAnalyticsProfile;
+use App\Services\AiAssistantService;
 use App\Services\IntelligentAnalyticsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,8 +17,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AnalyticsEngineController extends Controller
 {
-    public function __construct(private IntelligentAnalyticsService $analyticsService)
-    {
+    public function __construct(
+        private IntelligentAnalyticsService $analyticsService,
+        private AiAssistantService $aiAssistantService
+    ) {
     }
 
     private function ensureSuperAdmin(): void
@@ -72,13 +76,32 @@ class AnalyticsEngineController extends Controller
             ->orderBy('province')
             ->pluck('province');
 
+        $assistantLogs = AiDecisionAuditLog::query()
+            ->latest('id')
+            ->limit(6)
+            ->get();
+
         return view('superadmin.analytics.index', compact(
             'snapshot',
             'recentSnapshots',
             'profiles',
             'provinces',
-            'maskPii'
+            'maskPii',
+            'assistantLogs'
         ));
+    }
+
+    public function askAssistant(Request $request): JsonResponse
+    {
+        $this->ensureSuperAdmin();
+
+        $validated = $request->validate([
+            'question' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        return response()->json(
+            $this->aiAssistantService->ask($validated['question'], Auth::id())
+        );
     }
 
     public function runEtl(Request $request): JsonResponse|\Illuminate\Http\RedirectResponse

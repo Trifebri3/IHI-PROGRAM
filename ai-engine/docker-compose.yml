@@ -1,0 +1,23 @@
+services:
+  ai-engine:
+    build: .
+    container_name: ihi-ai-engine
+    ports:
+      - "8001:8001"
+    environment:
+      - AI_ENGINE_API_KEY=${AI_ENGINE_API_KEY:-ihi-internal-ai-key}
+      - OLLAMA_URL=${OLLAMA_URL:-http://ollama:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b}
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ihi-local-llm
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_data:

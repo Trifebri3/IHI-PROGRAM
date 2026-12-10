@@ -158,6 +158,16 @@ class IntelligentAnalyticsEngineTest extends TestCase
 
         $emails = collect($metaResp->json('data'))->pluck('email')->implode(',');
         $this->assertStringNotContainsString('rahmawati.putri@example.com', $emails);
+
+        // AI Executive Assistant endpoint + Audit Log
+        $this->postJson('/api/v1/analytics/ask', [
+            'question' => 'Mengapa ada peserta yang berisiko pasif atau drop-off?',
+        ])
+            ->assertOk()
+            ->assertJsonPath('status', 'ok')
+            ->assertJsonStructure(['answer', 'snapshot_id', 'engine_mode', 'evidence' => ['recommended_actions', 'evaluation_indicators']]);
+
+        $this->assertDatabaseCount('ai_decision_audit_logs', 1);
     }
 
     public function test_artisan_etl_command_runs_cleanly(): void

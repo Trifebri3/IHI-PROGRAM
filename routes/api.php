@@ -86,6 +86,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/clusters', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'clusters']);
         Route::get('/users-metadata', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'usersMetadata']);
         Route::post('/run-etl', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'runEtl']);
+        Route::post('/ask', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'ask']);
     });
 });
 

@@ -67,12 +67,14 @@
             <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/clusters</div>
             <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/users-metadata?mask_pii=1</div>
             <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-amber-400 font-bold">POST</span> /api/v1/analytics/run-etl</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-amber-400 font-bold">POST</span> /api/v1/analytics/ask</div>
         </div>
     </div>
 
     <!-- Navigation Tabs -->
     <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 w-fit">
         <button type="button" @click="activeTab = 'overview'" :class="activeTab === 'overview' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Ringkasan &amp; Tren</button>
+        <button type="button" @click="activeTab = 'assistant'" :class="activeTab === 'assistant' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">AI Executive Assistant</button>
         <button type="button" @click="activeTab = 'sentiment'" :class="activeTab === 'sentiment' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">NLP Sentimen &amp; Topik</button>
         <button type="button" @click="activeTab = 'clusters'" :class="activeTab === 'clusters' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Klasterisasi &amp; Geografis</button>
         <button type="button" @click="activeTab = 'metadata'" :class="activeTab === 'metadata' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Metadata Lengkap User</button>
@@ -316,6 +318,114 @@
         </div>
     </div>
 
+    <!-- TAB 1B: AI EXECUTIVE ASSISTANT (RAG + EVIDENCE-GROUNDED DECISION SUPPORT) -->
+    <div x-show="activeTab === 'assistant'" style="display:none;" class="grid grid-cols-1 lg:grid-cols-3 gap-6"
+         x-data="{
+             question: '',
+             loading: false,
+             result: null,
+             errorMsg: '',
+             async ask(qText = null) {
+                 const q = (qText || this.question || '').trim();
+                 if (!q) return;
+                 this.question = q;
+                 this.loading = true;
+                 this.errorMsg = '';
+                 try {
+                     const res = await fetch('{{ route('superadmin.analytics.ask') }}', {
+                         method: 'POST',
+                         headers: {
+                             'Content-Type': 'application/json',
+                             'Accept': 'application/json',
+                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                         },
+                         body: JSON.stringify({ question: q })
+                     });
+                     if (!res.ok) throw new Error('Gagal memproses pertanyaan');
+                     this.result = await res.json();
+                 } catch (e) {
+                     this.errorMsg = e.message || 'Terjadi kesalahan saat menghubungi AI Assistant.';
+                 } finally {
+                     this.loading = false;
+                 }
+             }
+         }">
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+            <div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase border border-emerald-200">Evidence-Grounded AI Assistant</span>
+                <h2 class="text-base font-black text-slate-900 mt-2">Tanya AI Tentang Ekosistem Program &amp; Green Forum</h2>
+                <p class="text-xs text-slate-500">Jawaban selalu mengacu pada data aktual Snapshot ETL &amp; model ML/NLP (tidak mengarang angka) serta tercatat di audit log.</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button type="button" @click="ask('Berikan evaluasi ekosistem program dan partisipasi saat ini')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-[11px] font-bold text-slate-700 transition cursor-pointer">Evaluasi Ekosistem Saat Ini</button>
+                <button type="button" @click="ask('Mengapa ada peserta yang berisiko pasif atau drop-off?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-[11px] font-bold text-slate-700 transition cursor-pointer">Analisis Risiko Drop-off / Pasif</button>
+                <button type="button" @click="ask('Topik isu hijau apa yang paling diminati di forum dan bagaimana sentimennya?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-[11px] font-bold text-slate-700 transition cursor-pointer">Tren Topik &amp; Sentimen Forum</button>
+                <button type="button" @click="ask('Bagaimana sebaran wilayah provinsi dan konversi pendaftar?')" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 text-[11px] font-bold text-slate-700 transition cursor-pointer">Sebaran Wilayah Provinsi</button>
+            </div>
+
+            <form @submit.prevent="ask()" class="flex gap-2">
+                <input type="text" x-model="question" placeholder="Ketik pertanyaan untuk pimpinan/admin (misal: Apa yang perlu ditingkatkan bulan ini?)..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:ring-emerald-500 focus:border-emerald-500" required>
+                <button type="submit" :disabled="loading" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs cursor-pointer disabled:opacity-50">
+                    <span x-show="!loading">Analisis</span>
+                    <span x-show="loading" style="display:none;">Memproses...</span>
+                </button>
+            </form>
+
+            <template x-if="errorMsg">
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700" x-text="errorMsg"></div>
+            </template>
+
+            <template x-if="result">
+                <div class="p-5 rounded-2xl bg-slate-50 border border-emerald-200 space-y-4">
+                    <div class="flex items-center justify-between text-[11px] text-slate-500 font-bold">
+                        <span>Sumber: Snapshot #<span x-text="result.snapshot_id"></span> (<span x-text="result.engine_mode"></span>)</span>
+                        <span x-text="result.latency_ms + ' ms'"></span>
+                    </div>
+                    <p class="text-sm text-slate-800 font-semibold leading-relaxed" x-text="result.answer"></p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200/80">
+                        <div>
+                            <div class="text-[11px] font-extrabold uppercase text-emerald-800 mb-1.5">Rekomendasi Tindakan</div>
+                            <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                                <template x-for="act in (result.evidence?.recommended_actions || [])" :key="act">
+                                    <li x-text="act"></li>
+                                </template>
+                            </ul>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-extrabold uppercase text-sky-800 mb-1.5">Indikator Evaluasi</div>
+                            <ul class="list-disc pl-4 space-y-1 text-xs text-slate-600">
+                                <template x-for="ind in (result.evidence?.evaluation_indicators || [])" :key="ind">
+                                    <li x-text="ind"></li>
+                                </template>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-3">
+            <h3 class="text-sm font-black text-slate-900">Audit Log Keputusan AI</h3>
+            <p class="text-[11px] text-slate-500">Riwayat pertanyaan &amp; sumber bukti analisis yang tercatat.</p>
+            <div class="space-y-2.5">
+                @forelse($assistantLogs ?? [] as $alog)
+                    <div class="p-3 rounded-2xl border border-slate-100 bg-slate-50/70 space-y-1">
+                        <div class="flex items-center justify-between text-[10px] font-bold text-slate-400">
+                            <span>Snapshot #{{ $alog->snapshot_id }} &bull; {{ $alog->engine_mode }}</span>
+                            <span>{{ optional($alog->created_at)->format('d M H:i') }}</span>
+                        </div>
+                        <div class="text-xs font-bold text-slate-800">{{ \Illuminate\Support\Str::limit($alog->question, 75) }}</div>
+                        <div class="text-[11px] text-slate-500">{{ \Illuminate\Support\Str::limit($alog->answer, 110) }}</div>
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-400">Belum ada riwayat tanya-jawab AI.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
     <!-- TAB 4: USER METADATA EXPLORER -->
     <div x-show="activeTab === 'metadata' || {{ request()->hasAny(['q', 'cluster', 'province', 'page', 'mask_pii']) ? 'true' : 'false' }}" class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -378,6 +488,11 @@
                             <td class="py-3 px-3">
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-[10px] border border-emerald-200 uppercase">{{ str_replace('_', ' ', $prof->cluster_label) }}</span>
                                 <div class="text-xs font-black text-slate-800 mt-1">Skor: {{ $prof->engagement_score }}</div>
+                                @php $riskPct = round(($prof->dropout_risk_prob ?? 0) * 100); @endphp
+                                <div class="text-[10px] font-bold mt-0.5 {{ $riskPct >= 65 ? 'text-rose-600' : 'text-slate-400' }}">Risiko Pasif: {{ $riskPct }}%</div>
+                                @if(!empty($prof->explainable_factors))
+                                    <div class="text-[10px] text-slate-400 mt-0.5 leading-tight">{{ implode(' • ', array_slice($prof->explainable_factors, 0, 2)) }}</div>
+                                @endif
                             </td>
                             <td class="py-3 px-3">
                                 <div class="font-semibold text-slate-700">{{ $prof->primary_topic ?? 'Belum terklasifikasi' }}</div>

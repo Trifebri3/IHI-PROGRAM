@@ -12,6 +12,8 @@ class UserAnalyticsProfile extends Model
         'cluster_label',
         'engagement_score',
         'sentiment_avg',
+        'dropout_risk_prob',
+        'explainable_factors',
         'primary_topic',
         'programs_count',
         'accepted_programs_count',
@@ -29,6 +31,8 @@ class UserAnalyticsProfile extends Model
     protected $casts = [
         'engagement_score' => 'float',
         'sentiment_avg' => 'float',
+        'dropout_risk_prob' => 'float',
+        'explainable_factors' => 'array',
         'metadata_json' => 'array',
         'computed_at' => 'datetime',
     ];

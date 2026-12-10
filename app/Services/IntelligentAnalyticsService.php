@@ -672,11 +672,46 @@ class IntelligentAnalyticsService
                 ];
             })->values()->all();
 
+            // Logistic Drop-off / Inactivity Risk Probability + Explainable AI Factors
+            $daysSinceReg = $user->created_at ? (int) now()->diffInDays($user->created_at) : 0;
+            $z = 0.85
+                - (0.70 * $acceptedCount)
+                - (0.90 * $approvedAlumniCount)
+                - (0.45 * $attendedEventsCount)
+                - (0.50 * $postsCount)
+                - (0.25 * $commentsCount)
+                - (0.20 * $uRegs->count())
+                + ($daysSinceReg > 30 && $uRegs->count() === 0 ? 0.45 : 0.0);
+            $dropoutRiskProb = round(1.0 / (1.0 + exp(-$z)), 4);
+
+            $explainableFactors = [];
+            if ($uRegs->count() === 0) {
+                $explainableFactors[] = 'Belum mendaftar program apa pun';
+            }
+            if (($postsCount + $commentsCount) === 0) {
+                $explainableFactors[] = 'Belum ada interaksi di Green Forum';
+            }
+            if ($daysSinceReg > 30 && $uRegs->count() === 0 && $uEvents->count() === 0) {
+                $explainableFactors[] = 'Akun pasif > ' . $daysSinceReg . ' hari sejak registrasi';
+            }
+            if ($acceptedCount > 0) {
+                $explainableFactors[] = 'Lolos/diterima di ' . $acceptedCount . ' program';
+            }
+            if (($postsCount + $commentsCount) > 0) {
+                $explainableFactors[] = 'Aktif di Green Forum (' . ($postsCount + $commentsCount) . ' kontribusi)';
+            }
+            if ($attendedEventsCount > 0) {
+                $explainableFactors[] = 'Hadir di ' . $attendedEventsCount . ' event';
+            }
+            $explainableFactors = array_slice($explainableFactors, 0, 3);
+
             $profiles[] = [
                 'user_id' => $user->id,
                 'cluster_label' => $cluster,
                 'engagement_score' => $engagementScore,
                 'sentiment_avg' => $sentimentAvg,
+                'dropout_risk_prob' => $dropoutRiskProb,
+                'explainable_factors' => $explainableFactors,
                 'primary_topic' => $primaryTopic,
                 'programs_count' => $uRegs->count(),
                 'accepted_programs_count' => $acceptedCount,
@@ -817,6 +852,8 @@ class IntelligentAnalyticsService
                 'cluster_label' => $p['cluster_label'],
                 'engagement_score' => $p['engagement_score'],
                 'sentiment_avg' => $p['sentiment_avg'],
+                'dropout_risk_prob' => $p['dropout_risk_prob'] ?? 0,
+                'explainable_factors' => json_encode($p['explainable_factors'] ?? []),
                 'primary_topic' => $p['primary_topic'],
                 'programs_count' => $p['programs_count'],
                 'accepted_programs_count' => $p['accepted_programs_count'],
@@ -840,7 +877,7 @@ class IntelligentAnalyticsService
                     $chunk,
                     ['user_id'],
                     [
-                        'cluster_label', 'engagement_score', 'sentiment_avg', 'primary_topic',
+                        'cluster_label', 'engagement_score', 'sentiment_avg', 'dropout_risk_prob', 'explainable_factors', 'primary_topic',
                         'programs_count', 'accepted_programs_count', 'alumni_count', 'events_count',
                         'forum_posts_count', 'forum_comments_count', 'forum_reactions_count',
                         'province', 'city', 'metadata_json', 'computed_at', 'updated_at',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnalyticsEtlSnapshot;
 use App\Models\User;
 use App\Models\UserAnalyticsProfile;
+use App\Services\AiAssistantService;
 use App\Services\IntelligentAnalyticsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -13,8 +14,10 @@ use Illuminate\Support\Str;
 
 class IntelligentAnalyticsApiController extends Controller
 {
-    public function __construct(private IntelligentAnalyticsService $analyticsService)
-    {
+    public function __construct(
+        private IntelligentAnalyticsService $analyticsService,
+        private AiAssistantService $aiAssistantService
+    ) {
     }
 
     private function authorizeSuperAdmin(Request $request): ?JsonResponse
@@ -187,5 +190,20 @@ class IntelligentAnalyticsApiController extends Controller
             'execution_time_ms' => $snapshot->execution_time_ms,
             'sources_summary' => $snapshot->sources_summary,
         ]);
+    }
+
+    public function ask(Request $request): JsonResponse
+    {
+        if ($denied = $this->authorizeSuperAdmin($request)) {
+            return $denied;
+        }
+
+        $validated = $request->validate([
+            'question' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        return response()->json(
+            $this->aiAssistantService->ask($validated['question'], $request->user()?->id)
+        );
     }
 }
