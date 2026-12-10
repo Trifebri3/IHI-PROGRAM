@@ -101,11 +101,12 @@
         error: @json(asset('images/icons/error.webp')),
     };
 
-    const CHECKIN_TEMPLATE_URL = @json(
-        request()->routeIs('eventadmin.*')
+    @php
+        $checkinTemplateUrl = request()->routeIs('eventadmin.*')
             ? route('eventadmin.events.scan-checkin', '__TICKET__')
-            : route('superadmin.events.scan-checkin', '__TICKET__')
-    );
+            : route('superadmin.events.scan-checkin', '__TICKET__');
+    @endphp
+    const CHECKIN_TEMPLATE_URL = @json($checkinTemplateUrl);
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;

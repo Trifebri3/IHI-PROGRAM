@@ -536,6 +536,17 @@ class EventTicketingModuleTest extends TestCase
             ->assertStatus(200)
             ->assertJson(['success' => true, 'registration_id' => $reg->id]);
 
+        // Pastikan halaman dashboard & scanner dapat dirender tanpa ParseError
+        $this->actingAs($admin)
+            ->withoutVite()
+            ->get(route('superadmin.events.dashboard', $event->id))
+            ->assertStatus(200);
+
+        $this->actingAs($admin)
+            ->withoutVite()
+            ->get(route('superadmin.events.scanner', $event->id))
+            ->assertStatus(200);
+
         $reg->refresh();
         $this->assertNotNull($reg->invitation_sent_at);
     }

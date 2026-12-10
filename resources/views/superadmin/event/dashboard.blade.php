@@ -744,12 +744,13 @@
         if (panel) panel.classList.toggle('hidden');
     }
 
+    @php
+        $sendOneTemplateUrl = request()->routeIs('eventadmin.*')
+            ? route('eventadmin.events.invitations.send_one', [$event->id, '__REG_ID__'])
+            : route('superadmin.events.invitations.send_one', [$event->id, '__REG_ID__']);
+    @endphp
     function sendInvitationRequest(regId) {
-        const templateUrl = @json(
-            request()->routeIs('eventadmin.*')
-                ? route('eventadmin.events.invitations.send_one', [$event->id, '__REG_ID__'])
-                : route('superadmin.events.invitations.send_one', [$event->id, '__REG_ID__'])
-        );
+        const templateUrl = @json($sendOneTemplateUrl);
         const url = templateUrl.replace('__REG_ID__', regId);
         return fetch(url, {
             method: 'POST',
