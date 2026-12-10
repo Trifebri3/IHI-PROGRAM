@@ -153,10 +153,95 @@ class EventTicketDeliveryService
             'wa_sent_at' => $waSent ? now() : $registration->wa_sent_at,
         ])->save();
 
+        $invitationSent = false;
+        if (in_array($event->event_mode ?? 'offline', ['online', 'hybrid'], true)) {
+            $invitationSent = self::sendOnlineInvitationEmail($registration);
+        }
+
         return [
             'email_sent' => $emailSent,
             'wa_sent' => $waSent,
+            'invitation_sent' => $invitationSent,
         ];
+    }
+
+    /**
+     * Kirim Email Undangan Resmi (untuk kegiatan Online / Hybrid) dengan kata-kata yang dapat diatur Admin.
+     */
+    public static function sendOnlineInvitationEmail(EventRegistration $registration): bool
+    {
+        $registration->loadMissing(['event', 'user']);
+        $event = $registration->event;
+        $contact = self::resolveAttendeeContact($registration);
+
+        if (!($event->email_notification_enabled ?? true) || empty($contact['email'])) {
+            return false;
+        }
+
+        $dateText = date('d M Y', strtotime($event->event_date));
+        $meetingLink = $event->online_meeting_link ?: $event->location;
+        $categoryLabel = ucfirst($event->event_category ?: 'Kegiatan');
+
+        $defaultSubject = "Undangan Resmi {$categoryLabel} Online: {$event->title}";
+        $defaultBody = "Halo {nama},\n\n"
+            . "Anda diundang untuk mengikuti {$categoryLabel} Online \"{judul_event}\" yang diselenggarakan oleh Institut Hijau Indonesia.\n\n"
+            . "Jadwal: {tanggal} pukul {waktu} WIB\n"
+            . "Nomor Tiket: {nomor_tiket}\n"
+            . "Tautan Pertemuan: {link_meeting}\n\n"
+            . "Mohon bergabung tepat waktu sebelum acara dimulai. Terima kasih!";
+
+        $replacements = [
+            '{nama}' => $contact['name'],
+            '{judul_event}' => $event->title,
+            '{kategori}' => $categoryLabel,
+            '{tanggal}' => $dateText,
+            '{waktu}' => $event->event_time,
+            '{lokasi}' => $event->location,
+            '{link_meeting}' => $meetingLink,
+            '{nomor_tiket}' => $registration->ticket_number,
+        ];
+
+        $subject = strtr(trim((string) ($event->invitation_subject ?: $defaultSubject)), $replacements);
+        $rawBody = trim((string) ($event->invitation_body ?: $defaultBody));
+        $formattedBodyHtml = nl2br(e(strtr($rawBody, $replacements)));
+        $ticketUrl = route('public.events.ticket', $registration->ticket_number);
+
+        try {
+            Mail::send([], [], function ($message) use ($contact, $subject, $formattedBodyHtml, $meetingLink, $ticketUrl, $categoryLabel, $event) {
+                $safeTitle = e($event->title);
+                $safeMeeting = e($meetingLink);
+                $isUrl = filter_var($meetingLink, FILTER_VALIDATE_URL) !== false;
+
+                $meetingButtonHtml = $isUrl
+                    ? "<a href='{$safeMeeting}' style='display: inline-block; background: #059669; color: #ffffff; text-decoration: none; font-weight: 800; font-size: 13px; padding: 13px 24px; border-radius: 12px; margin: 4px;'>Gabung Ruang Meeting Online &rarr;</a>"
+                    : '';
+
+                $message->to($contact['email'], $contact['name'])
+                    ->subject($subject)
+                    ->html("
+                        <div style='font-family: \"Plus Jakarta Sans\", Arial, sans-serif; padding: 28px; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; border-radius: 20px; background: #ffffff; color: #1e293b;'>
+                            <div style='text-align: center; margin-bottom: 16px;'>
+                                <span style='font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #047857; background: #ecfdf5; padding: 6px 16px; border-radius: 9999px; border: 1px solid #a7f3d0;'>Undangan {$categoryLabel} Online</span>
+                            </div>
+                            <h2 style='text-align: center; font-size: 19px; font-weight: 800; color: #0f172a; margin-bottom: 16px;'>{$safeTitle}</h2>
+                            <div style='background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 18px; font-size: 13px; line-height: 1.7; color: #334155;'>
+                                {$formattedBodyHtml}
+                            </div>
+                            <div style='text-align: center; margin-top: 22px;'>
+                                {$meetingButtonHtml}
+                                <a href='{$ticketUrl}' style='display: inline-block; background: #0f172a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 12px; padding: 12px 20px; border-radius: 12px; margin: 4px;'>Lihat E-Tiket Saya</a>
+                            </div>
+                        </div>
+                    ");
+            });
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim email undangan online: ' . $e->getMessage(), [
+                'ticket_number' => $registration->ticket_number,
+            ]);
+            return false;
+        }
     }
 
     /**

@@ -38,18 +38,23 @@ class SuperEventController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'event_category' => 'nullable|in:event,seminar,sosialisasi,workshop,webinar',
+            'event_mode' => 'nullable|in:offline,online,hybrid',
             'location' => 'required|string|max:255',
+            'online_meeting_link' => 'nullable|url|max:500',
             'event_date' => 'required|date',
             'event_time' => 'required',
             'quota' => 'required|integer|min:1',
             'ticket_price' => 'nullable|integer|min:0',
             'status' => 'nullable|in:draft,published,closed',
-            'registration_type' => 'required|in:public,external,logged_in',
+            'registration_type' => 'required|in:public,identity_required,external,logged_in',
             'external_link' => 'nullable|required_if:registration_type,external|url|max:500',
             'bank_name' => 'nullable|string|max:100',
             'bank_account_number' => 'nullable|string|max:80',
             'bank_account_name' => 'nullable|string|max:120',
             'payment_instructions' => 'nullable|string|max:2000',
+            'invitation_subject' => 'nullable|string|max:255',
+            'invitation_body' => 'nullable|string|max:5000',
             'banner' => 'nullable|image|max:3072'
         ]);
 
@@ -61,8 +66,11 @@ class SuperEventController extends Controller
         $event = Event::create([
             'created_by' => auth()->id(),
             'title' => trim($request->title),
+            'event_category' => $request->input('event_category', 'event') ?: 'event',
+            'event_mode' => $request->input('event_mode', 'offline') ?: 'offline',
             'description' => $request->description,
             'location' => trim($request->location),
+            'online_meeting_link' => $request->online_meeting_link,
             'event_date' => $request->event_date,
             'event_time' => $request->event_time,
             'quota' => $request->quota,
@@ -78,6 +86,8 @@ class SuperEventController extends Controller
             'bank_account_number' => $request->bank_account_number,
             'bank_account_name' => $request->bank_account_name,
             'payment_instructions' => $request->payment_instructions,
+            'invitation_subject' => $request->invitation_subject,
+            'invitation_body' => $request->invitation_body,
             'form_schema' => []
         ]);
 
@@ -116,28 +126,60 @@ class SuperEventController extends Controller
 
         $validated = $request->validate([
             'status' => 'required|in:draft,published,closed',
+            'event_category' => 'nullable|in:event,seminar,sosialisasi,workshop,webinar',
+            'event_mode' => 'nullable|in:offline,online,hybrid',
+            'registration_type' => 'nullable|in:public,identity_required,external,logged_in',
+            'online_meeting_link' => 'nullable|url|max:500',
             'quota' => 'required|integer|min:1',
             'ticket_price' => 'required|integer|min:0',
             'bank_name' => 'nullable|string|max:100',
             'bank_account_number' => 'nullable|string|max:80',
             'bank_account_name' => 'nullable|string|max:120',
             'payment_instructions' => 'nullable|string|max:2000',
+            'invitation_subject' => 'nullable|string|max:255',
+            'invitation_body' => 'nullable|string|max:5000',
         ]);
 
         $event->update([
             'status' => $validated['status'],
+            'event_category' => $validated['event_category'] ?? $event->event_category,
+            'event_mode' => $validated['event_mode'] ?? $event->event_mode,
+            'registration_type' => $validated['registration_type'] ?? $event->registration_type,
+            'online_meeting_link' => $validated['online_meeting_link'] ?? null,
             'quota' => $validated['quota'],
             'ticket_price' => $validated['ticket_price'],
             'bank_name' => $validated['bank_name'] ?? null,
             'bank_account_number' => $validated['bank_account_number'] ?? null,
             'bank_account_name' => $validated['bank_account_name'] ?? null,
             'payment_instructions' => $validated['payment_instructions'] ?? null,
+            'invitation_subject' => $validated['invitation_subject'] ?? null,
+            'invitation_body' => $validated['invitation_body'] ?? null,
             'auto_share_certificate' => $request->boolean('auto_share_certificate'),
             'whatsapp_notification_enabled' => $request->boolean('whatsapp_notification_enabled'),
             'email_notification_enabled' => $request->boolean('email_notification_enabled'),
         ]);
 
-        return redirect()->back()->with('success', 'Pengaturan harga, kuota, status event, dan auto-notifikasi berhasil diperbarui!');
+        return redirect()->back()->with('success', 'Pengaturan event, mode online/undangan, harga, dan kuota berhasil diperbarui!');
+    }
+
+    public function sendInvitations($id)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $registrations = EventRegistration::with('user')
+            ->where('event_id', $event->id)
+            ->whereIn('payment_status', ['free', 'paid'])
+            ->get();
+
+        $sent = 0;
+        foreach ($registrations as $reg) {
+            if (EventTicketDeliveryService::sendOnlineInvitationEmail($reg)) {
+                $sent++;
+            }
+        }
+
+        return redirect()->back()->with('success', "Undangan email berhasil dikirim ke {$sent} peserta terdaftar!");
     }
 
     public function confirmPayment($id, $registrationId)

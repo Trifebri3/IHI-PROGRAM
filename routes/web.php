@@ -347,6 +347,7 @@ Route::prefix('superadmin')
         Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
         Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
         Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
+        Route::post('/events/{id}/invitations/send', [SuperEventController::class, 'sendInvitations'])->name('events.invitations.send');
 
 
 
@@ -722,6 +723,7 @@ Route::prefix('event-admin')->name('eventadmin.')->middleware(['auth', 'verified
     Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
     Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
     Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
+    Route::post('/events/{id}/invitations/send', [SuperEventController::class, 'sendInvitations'])->name('events.invitations.send');
 });
 
 Route::fallback(function (\Illuminate\Http\Request $request) {

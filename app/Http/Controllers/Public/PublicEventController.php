@@ -95,6 +95,11 @@ class PublicEventController extends Controller
             $rules['guest_phone'] = 'nullable|string|max:20';
         }
 
+        if ($event->registration_type === 'identity_required') {
+            $rules['identity_number'] = 'required|string|max:80';
+            $rules['institution'] = 'required|string|max:150';
+        }
+
         // Validate custom form schema fields if any
         $schema = $event->form_schema ?? [];
         $formValues = [];
@@ -113,6 +118,19 @@ class PublicEventController extends Controller
         }
 
         $request->validate($rules);
+
+        if ($event->registration_type === 'identity_required') {
+            $formValues[] = [
+                'label' => 'Nomor Identitas (NIK / NIM / NIP)',
+                'type' => 'text',
+                'value' => trim((string) $request->input('identity_number')),
+            ];
+            $formValues[] = [
+                'label' => 'Instansi / Komunitas / Asal Daerah',
+                'type' => 'text',
+                'value' => trim((string) $request->input('institution')),
+            ];
+        }
 
         // Process custom form inputs
         foreach ($schema as $idx => $field) {

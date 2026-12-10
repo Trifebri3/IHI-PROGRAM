@@ -28,9 +28,35 @@
                     <input type="text" name="title" placeholder="Cth: Seminar Nasional AI & IoT" class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" required>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Jenis Kegiatan</label>
+                        <select name="event_category" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-700 font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                            <option value="event">Event</option>
+                            <option value="seminar">Seminar</option>
+                            <option value="sosialisasi">Sosialisasi</option>
+                            <option value="workshop">Workshop</option>
+                            <option value="webinar">Webinar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Mode Pelaksanaan</label>
+                        <select name="event_mode" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-700 font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                            <option value="offline">Offline (Tatap Muka)</option>
+                            <option value="online">Online (Auto Kirim Undangan Email)</option>
+                            <option value="hybrid">Hybrid (Online &amp; Offline)</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div>
-                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Lokasi / Link Pertemuan</label>
-                    <input type="text" name="location" placeholder="Cth: Aula Utama / https://meet.google.com/abc" class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" required>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Lokasi / Tempat Acara</label>
+                    <input type="text" name="location" placeholder="Cth: Aula Utama / Zoom Meeting" class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" required>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Link Meeting Online (Jika Online/Hybrid)</label>
+                    <input type="url" name="online_meeting_link" placeholder="https://zoom.us/j/... atau https://meet.google.com/..." class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 outline-none">
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -67,9 +93,10 @@
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tipe Registrasi</label>
                         <select name="registration_type" id="registration_type" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-750 font-bold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" onchange="toggleExternalLinkField(this.value)">
-                            <option value="public">️ Terbuka Umum</option>
-                            <option value="external"> Link Eksternal</option>
-                            <option value="logged_in"> Wajib Login</option>
+                            <option value="public">Terbuka Umum (Publik)</option>
+                            <option value="identity_required">Wajib Masukkan Identitas (NIK/Instansi)</option>
+                            <option value="logged_in">Wajib Daftar / Masuk Akun</option>
+                            <option value="external">Link Eksternal</option>
                         </select>
                     </div>
                 </div>
@@ -98,6 +125,12 @@
                 <div id="external_link_container" class="hidden">
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Link Pendaftaran Eksternal (Mitra)</label>
                     <input type="url" name="external_link" id="external_link" placeholder="https://forms.gle/... atau https://wa.me/..." class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">
+                </div>
+
+                <div class="p-3 bg-sky-50/60 rounded-xl border border-sky-200/80 space-y-2">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-sky-800">Template Undangan Email Online (Opsional)</span>
+                    <input type="text" name="invitation_subject" placeholder="Subjek Email Undangan (misal: Undangan Resmi Seminar {judul_event})" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white outline-none">
+                    <textarea name="invitation_body" rows="3" placeholder="Kata-kata undangan... Placeholder tersedia: {nama}, {judul_event}, {tanggal}, {waktu}, {link_meeting}, {nomor_tiket}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white outline-none"></textarea>
                 </div>
 
                 <div>

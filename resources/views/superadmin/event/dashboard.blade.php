@@ -63,12 +63,20 @@
                     <h3 class="text-sm font-black text-slate-800">Pengaturan Tiket, Status Draft/Publik &amp; Auto-Share</h3>
                     <p class="text-xs text-slate-400">Kelola harga tiket, batas kuota, status publikasi, serta otomatisasi Email/WhatsApp &amp; Piagam.</p>
                 </div>
-                <form action="{{ route('superadmin.events.certificate.bulk_share', $event->id) }}" method="POST">
-                    @csrf
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
-                        🚀 Auto-Share Piagam ke Semua Peserta Hadir
-                    </button>
-                </form>
+                <div class="flex flex-wrap gap-2">
+                    <form action="{{ route('superadmin.events.invitations.send', $event->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                            ✉️ Kirim Undangan Email Online
+                        </button>
+                    </form>
+                    <form action="{{ route('superadmin.events.certificate.bulk_share', $event->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                            🚀 Auto-Share Piagam ke Semua Peserta Hadir
+                        </button>
+                    </form>
+                </div>
             </div>
 
             <form action="{{ route('superadmin.events.pricing.update', $event->id) }}" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
@@ -93,6 +101,47 @@
                     <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider transition cursor-pointer">
                         Simpan Pengaturan
                     </button>
+                </div>
+                <div class="sm:col-span-4 grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Kategori</label>
+                        <select name="event_category" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                            @foreach(['event' => 'Event', 'seminar' => 'Seminar', 'sosialisasi' => 'Sosialisasi', 'workshop' => 'Workshop', 'webinar' => 'Webinar'] as $catVal => $catLabel)
+                                <option value="{{ $catVal }}" @selected(($event->event_category ?? 'event') === $catVal)>{{ $catLabel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Mode Acara</label>
+                        <select name="event_mode" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                            <option value="offline" @selected(($event->event_mode ?? 'offline') === 'offline')>Offline</option>
+                            <option value="online" @selected(($event->event_mode ?? '') === 'online')>Online (Kirim Undangan Email)</option>
+                            <option value="hybrid" @selected(($event->event_mode ?? '') === 'hybrid')>Hybrid</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tipe Pendaftaran</label>
+                        <select name="registration_type" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                            <option value="public" @selected($event->registration_type === 'public')>Terbuka Umum</option>
+                            <option value="identity_required" @selected($event->registration_type === 'identity_required')>Wajib Isi Identitas</option>
+                            <option value="logged_in" @selected($event->registration_type === 'logged_in')>Wajib Daftar/Login Akun</option>
+                            <option value="external" @selected($event->registration_type === 'external')>Link Eksternal</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Link Meeting Online</label>
+                        <input type="url" name="online_meeting_link" value="{{ $event->online_meeting_link }}" placeholder="https://zoom.us/j/..." class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                </div>
+                <div class="sm:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Subjek Email Undangan Online</label>
+                        <input type="text" name="invitation_subject" value="{{ $event->invitation_subject }}" placeholder="Undangan Resmi: {judul_event}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Kata-Kata Undangan Email (Placeholder: {nama}, {judul_event}, {tanggal}, {waktu}, {link_meeting}, {nomor_tiket})</label>
+                        <textarea name="invitation_body" rows="2" placeholder="Halo {nama}, Anda diundang mengikuti {judul_event}..." class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">{{ $event->invitation_body }}</textarea>
+                    </div>
                 </div>
                 <div class="sm:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                     <div>

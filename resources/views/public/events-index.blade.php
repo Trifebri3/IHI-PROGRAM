@@ -57,12 +57,16 @@
 
                             <div class="p-6 space-y-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-slate-100 text-slate-700">{{ strtoupper($event->event_category ?? 'EVENT') }}</span>
+                                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black uppercase {{ ($event->event_mode ?? 'offline') === 'online' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-50 text-slate-600 border border-slate-200' }}">{{ strtoupper($event->event_mode ?? 'OFFLINE') }}</span>
+                                    </div>
                                     <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider {{ $isPaid ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200' }}">
                                         {{ $isPaid ? 'Rp ' . number_format($event->ticket_price, 0, ',', '.') : 'Gratis' }}
                                     </span>
-                                    <span class="text-[11px] font-bold {{ $remaining > 0 ? 'text-slate-500' : 'text-rose-600' }}">
-                                        {{ $remaining > 0 ? "Sisa {$remaining} / {$event->quota} kuota" : 'Kuota Penuh' }}
-                                    </span>
+                                </div>
+                                <div class="text-[11px] font-bold {{ $remaining > 0 ? 'text-slate-500' : 'text-rose-600' }}">
+                                    {{ $remaining > 0 ? "Sisa {$remaining} / {$event->quota} kuota" : 'Kuota Penuh' }}
                                 </div>
 
                                 <h2 class="text-lg font-black text-slate-900 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">{{ $event->title }}</h2>

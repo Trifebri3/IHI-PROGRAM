@@ -59,9 +59,14 @@
                 <!-- Details (3 Columns) -->
                 <div class="md:col-span-3 space-y-6 text-left">
                     <div class="space-y-2">
-                        <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase {{ $event->registration_type === 'external' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : ($event->registration_type === 'logged_in' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200') }}">
-                            {{ $event->registration_type === 'external' ? 'External Registration' : ($event->registration_type === 'logged_in' ? 'Khusus Akun Terdaftar' : 'Pendaftaran Terbuka') }}
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                                {{ strtoupper($event->event_category ?? 'EVENT') }} • {{ strtoupper($event->event_mode ?? 'OFFLINE') }}
+                            </span>
+                            <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase {{ $event->registration_type === 'external' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : ($event->registration_type === 'logged_in' ? 'bg-amber-50 text-amber-700 border border-amber-200' : ($event->registration_type === 'identity_required' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')) }}">
+                                {{ $event->registration_type === 'external' ? 'External Registration' : ($event->registration_type === 'logged_in' ? 'Wajib Daftar / Masuk Akun' : ($event->registration_type === 'identity_required' ? 'Wajib Isi Identitas' : 'Pendaftaran Terbuka')) }}
+                            </span>
+                        </div>
                         <h1 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight uppercase tracking-tight">{{ $event->title }}</h1>
                     </div>
 
@@ -130,9 +135,12 @@
                         @elseif($event->registration_type === 'logged_in' && !auth()->check())
                             <!-- Logged In Only - Guest Mode -->
                             <div class="space-y-3">
-                                <p class="text-[11px] text-slate-500 leading-relaxed font-semibold">Pendaftaran acara ini hanya diperuntukkan bagi kader/peserta yang terdaftar di platform kami.</p>
+                                <p class="text-[11px] text-slate-500 leading-relaxed font-semibold">Pendaftaran acara ini wajib menggunakan akun platform Institut Hijau Indonesia.</p>
                                 <a href="{{ route('login') }}" class="block w-full py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition-all shadow-xs">
-                                    Login Untuk Mendaftar &rarr;
+                                    Masuk Akun untuk Mendaftar &rarr;
+                                </a>
+                                <a href="{{ route('register') }}" class="block w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition-all">
+                                    Belum Punya Akun? Daftar Sekarang
                                 </a>
                             </div>
                         @else
@@ -164,6 +172,16 @@
                                                 <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">No. WhatsApp / Telepon</label>
                                                 <input type="text" name="guest_phone" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: 08123456789" required>
                                             </div>
+                                            @if($event->registration_type === 'identity_required')
+                                                <div>
+                                                    <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Nomor Identitas (NIK / NIM / NIP) <span class="text-rose-500">*</span></label>
+                                                    <input type="text" name="identity_number" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Masukkan NIK / Nomor Identitas" required>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Instansi / Komunitas / Asal Daerah <span class="text-rose-500">*</span></label>
+                                                    <input type="text" name="institution" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: Universitas / Komunitas / Kota" required>
+                                                </div>
+                                            @endif
                                         </div>
 
                                         <!-- Custom Schema Fields -->
@@ -231,6 +249,16 @@
                                         <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">No. WhatsApp (Untuk Kirim E-Tiket &amp; Piagam)</label>
                                         <input type="text" name="guest_phone" value="{{ old('guest_phone', $userPhone) }}" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: 08123456789">
                                     </div>
+                                    @if($event->registration_type === 'identity_required')
+                                        <div>
+                                            <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Nomor Identitas (NIK / NIM / NIP) <span class="text-rose-500">*</span></label>
+                                            <input type="text" name="identity_number" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Masukkan NIK / Nomor Identitas" required>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Instansi / Komunitas / Asal Daerah <span class="text-rose-500">*</span></label>
+                                            <input type="text" name="institution" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: Universitas / Komunitas / Kota" required>
+                                        </div>
+                                    @endif
 
                                     <!-- Custom Schema Fields -->
                                     @if($event->form_schema && count($event->form_schema) > 0)

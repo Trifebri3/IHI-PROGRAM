@@ -10,11 +10,11 @@ use Illuminate\Support\Str;
 class Event extends Model
 {
     protected $fillable = [
-        'created_by', 'title', 'slug', 'description', 'form_schema', 'location', 'event_date', 'event_time',
+        'created_by', 'title', 'event_category', 'event_mode', 'slug', 'description', 'form_schema', 'location', 'online_meeting_link', 'event_date', 'event_time',
         'quota', 'ticket_price', 'ticket_tiers', 'banner_path', 'attendance_token', 'certificate_template_path',
         'is_attendance_open', 'registration_type', 'status', 'external_link', 'attendance_form_schema',
         'certificate_link', 'auto_share_certificate', 'whatsapp_notification_enabled', 'email_notification_enabled',
-        'payment_instructions', 'bank_name', 'bank_account_number', 'bank_account_name',
+        'payment_instructions', 'invitation_subject', 'invitation_body', 'bank_name', 'bank_account_number', 'bank_account_name',
         'attendance_method', 'attendance_require_ticket'
     ];
 

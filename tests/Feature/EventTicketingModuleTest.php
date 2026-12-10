@@ -247,4 +247,53 @@ class EventTicketingModuleTest extends TestCase
             ->assertSee('Budi Santoso')
             ->assertSee($reg->certificate_token);
     }
+
+    public function test_online_seminar_with_identity_required_and_custom_invitation_email(): void
+    {
+        Http::fake([
+            'https://api.fonnte.com/*' => Http::response(['status' => true], 200),
+        ]);
+
+        $event = Event::create([
+            'title' => 'Sosialisasi Ekosistem Hijau Nasional',
+            'event_category' => 'sosialisasi',
+            'event_mode' => 'online',
+            'location' => 'Zoom Meeting Resmi IHI',
+            'online_meeting_link' => 'https://zoom.us/j/9988776655',
+            'event_date' => now()->addDays(4)->toDateString(),
+            'event_time' => '10:00',
+            'quota' => 200,
+            'ticket_price' => 0,
+            'status' => 'published',
+            'registration_type' => 'identity_required',
+            'invitation_subject' => 'Undangan Khusus {nama} - {judul_event}',
+            'invitation_body' => "Yth. {nama},\nSilakan hadir pada {judul_event} via tautan: {link_meeting}\nTiket Anda: {nomor_tiket}",
+            'form_schema' => [],
+        ]);
+
+        // Wajib masukkan identitas (NIK & Instansi)
+        $this->post("/events/{$event->id}/register", [
+            'guest_name' => 'Rina Kartika',
+            'guest_email' => 'rina@example.com',
+            'guest_phone' => '081355667788',
+        ])->assertSessionHasErrors(['identity_number', 'institution']);
+
+        // Submit lengkap dengan identitas
+        $this->post("/events/{$event->id}/register", [
+            'guest_name' => 'Rina Kartika',
+            'guest_email' => 'rina@example.com',
+            'guest_phone' => '081355667788',
+            'identity_number' => '3273010101990001',
+            'institution' => 'Universitas Hijau',
+        ])->assertRedirect();
+
+        $reg = EventRegistration::where('guest_email', 'rina@example.com')->firstOrFail();
+        $this->assertEquals('3273010101990001', $reg->form_values[0]['value']);
+        $this->assertEquals('Universitas Hijau', $reg->form_values[1]['value']);
+        $this->assertNotNull($reg->email_sent_at);
+
+        // Pastikan hasil kirim undangan langsung juga berfungsi untuk admin
+        $sent = \App\Services\EventTicketDeliveryService::sendOnlineInvitationEmail($reg);
+        $this->assertTrue($sent);
+    }
 }
