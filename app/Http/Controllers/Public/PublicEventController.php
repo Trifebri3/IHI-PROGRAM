@@ -54,7 +54,7 @@ class PublicEventController extends Controller
             $alreadyRegistered = (bool) $myRegistration;
 
             $userPhone = UserBiodataValue::where('user_id', auth()->id())
-                ->whereHas('field', function ($query) {
+                ->whereHas('biodataField', function ($query) {
                     $query->where('name', 'like', '%hp%')
                         ->orWhere('name', 'like', '%whatsapp%')
                         ->orWhere('name', 'like', '%wa%')
@@ -65,6 +65,44 @@ class PublicEventController extends Controller
         }
 
         return view('public.event-show', compact('event', 'registeredCount', 'isFull', 'alreadyRegistered', 'myRegistration', 'userPhone'));
+    }
+
+    public function showFormIhi($id)
+    {
+        $event = is_numeric($id)
+            ? Event::findOrFail($id)
+            : Event::where('slug', $id)->firstOrFail();
+
+        if (($event->status ?? 'published') === 'draft') {
+            $canPreview = auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Event Admin'));
+            if (!$canPreview) {
+                abort(404);
+            }
+        }
+
+        $registeredCount = $event->activeRegistrationsCount();
+        $isFull = $registeredCount >= $event->quota;
+        $myRegistration = null;
+        $userPhone = null;
+
+        if (auth()->check()) {
+            $myRegistration = EventRegistration::where('event_id', $event->id)
+                ->where('user_id', auth()->id())
+                ->where('payment_status', '!=', 'cancelled')
+                ->first();
+
+            $userPhone = UserBiodataValue::where('user_id', auth()->id())
+                ->whereHas('biodataField', function ($query) {
+                    $query->where('name', 'like', '%hp%')
+                        ->orWhere('name', 'like', '%whatsapp%')
+                        ->orWhere('name', 'like', '%wa%')
+                        ->orWhere('name', 'like', '%telepon%')
+                        ->orWhere('name', 'like', '%phone%');
+                })
+                ->value('value');
+        }
+
+        return view('public.event-form-ihi', compact('event', 'registeredCount', 'isFull', 'myRegistration', 'userPhone'));
     }
 
     public function register(Request $request, $id)
@@ -244,7 +282,7 @@ class PublicEventController extends Controller
         $user = $progReg->user;
 
         $phoneMatches = UserBiodataValue::where('user_id', $user->id)
-            ->whereHas('field', function ($query) {
+            ->whereHas('biodataField', function ($query) {
                 $query->where('name', 'like', '%hp%')
                     ->orWhere('name', 'like', '%whatsapp%')
                     ->orWhere('name', 'like', '%telepon%')

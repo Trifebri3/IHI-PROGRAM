@@ -296,4 +296,67 @@ class EventTicketingModuleTest extends TestCase
         $sent = \App\Services\EventTicketDeliveryService::sendOnlineInvitationEmail($reg);
         $this->assertTrue($sent);
     }
+
+    public function test_form_ihi_inline_builder_and_public_form_submission(): void
+    {
+        $this->ensureRoles();
+
+        $eventAdmin = User::factory()->create(['email_verified_at' => now()]);
+        $eventAdmin->assignRole('Event Admin');
+
+        Http::fake([
+            'https://api.fonnte.com/*' => Http::response(['status' => true], 200),
+        ]);
+
+        // Buat event sekaligus dengan Form IHI langsung
+        $this->actingAs($eventAdmin)->post('/event-admin/events/store', [
+            'title' => 'Seminar Form IHI Terpadu',
+            'event_category' => 'seminar',
+            'event_mode' => 'online',
+            'location' => 'Zoom Meeting',
+            'event_date' => now()->addDays(6)->toDateString(),
+            'event_time' => '14:00',
+            'quota' => 100,
+            'ticket_price' => 0,
+            'status' => 'published',
+            'registration_type' => 'form_ihi',
+            'form_ihi_fields' => [
+                ['name' => 'Kategori Peserta', 'type' => 'select', 'options' => 'Mahasiswa, Umum, Dosen', 'required' => 1],
+                ['name' => 'Alasan Mengikuti', 'type' => 'textarea', 'required' => 1],
+            ],
+        ])->assertRedirect();
+
+        $event = Event::where('title', 'Seminar Form IHI Terpadu')->firstOrFail();
+        $this->assertEquals('form_ihi', $event->registration_type);
+        $this->assertCount(2, $event->form_schema);
+        $this->assertEquals(['Mahasiswa', 'Umum', 'Dosen'], $event->form_schema[0]['options']);
+
+        // Simulasikan pengunjung publik (keluar dari sesi admin)
+        auth()->logout();
+
+        // Halaman detail event mengarahkan ke Form IHI
+        $this->get(route('public.events.show', $event->id))
+            ->assertStatus(200)
+            ->assertSee(route('public.events.form_ihi', $event->id));
+
+        // Halaman Form IHI menampilkan pertanyaan yang dirakit langsung
+        $this->get(route('public.events.form_ihi', $event->id))
+            ->assertStatus(200)
+            ->assertSee('Kategori Peserta')
+            ->assertSee('Mahasiswa')
+            ->assertSee('Alasan Mengikuti');
+
+        // Submit Form IHI
+        $this->post(route('public.events.register', $event->id), [
+            'guest_name' => 'Dewi Anggraini',
+            'guest_email' => 'dewi@example.com',
+            'guest_phone' => '081277889900',
+            'field_0' => 'Mahasiswa',
+            'field_1' => 'Ingin belajar aksi iklim bersama IHI.',
+        ])->assertRedirect();
+
+        $reg = EventRegistration::where('guest_email', 'dewi@example.com')->firstOrFail();
+        $this->assertEquals('Mahasiswa', $reg->form_values[0]['value']);
+        $this->assertEquals('Ingin belajar aksi iklim bersama IHI.', $reg->form_values[1]['value']);
+    }
 }

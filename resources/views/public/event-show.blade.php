@@ -10,7 +10,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        <script src="https://cdn.tailwindcss.com"></script>
+    @endif
 </head>
 <body class="bg-slate-50/50 min-h-screen text-slate-800 font-['Plus_Jakarta_Sans'] antialiased py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-4xl mx-auto space-y-8">
@@ -63,8 +67,8 @@
                             <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase bg-slate-100 text-slate-700 border border-slate-200">
                                 {{ strtoupper($event->event_category ?? 'EVENT') }} • {{ strtoupper($event->event_mode ?? 'OFFLINE') }}
                             </span>
-                            <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase {{ $event->registration_type === 'external' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : ($event->registration_type === 'logged_in' ? 'bg-amber-50 text-amber-700 border border-amber-200' : ($event->registration_type === 'identity_required' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')) }}">
-                                {{ $event->registration_type === 'external' ? 'External Registration' : ($event->registration_type === 'logged_in' ? 'Wajib Daftar / Masuk Akun' : ($event->registration_type === 'identity_required' ? 'Wajib Isi Identitas' : 'Pendaftaran Terbuka')) }}
+                            <span class="inline-block px-3 py-1 rounded-full text-[9px] font-extrabold uppercase {{ $event->registration_type === 'external' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : ($event->registration_type === 'logged_in' ? 'bg-amber-50 text-amber-700 border border-amber-200' : ($event->registration_type === 'identity_required' ? 'bg-sky-50 text-sky-700 border border-sky-200' : ($event->registration_type === 'form_ihi' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'))) }}">
+                                {{ $event->registration_type === 'external' ? 'External Registration' : ($event->registration_type === 'logged_in' ? 'Wajib Daftar / Masuk Akun' : ($event->registration_type === 'identity_required' ? 'Wajib Isi Identitas' : ($event->registration_type === 'form_ihi' ? 'Form IHI Resmi' : 'Pendaftaran Terbuka'))) }}
                             </span>
                         </div>
                         <h1 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight uppercase tracking-tight">{{ $event->title }}</h1>
@@ -124,7 +128,15 @@
                         </div>
                     @else
                         
-                        @if($event->registration_type === 'external')
+                        @if($event->registration_type === 'form_ihi')
+                            <!-- Form IHI Direct Registration -->
+                            <div class="space-y-3">
+                                <p class="text-[11px] text-slate-500 leading-relaxed font-semibold">Pendaftaran acara ini menggunakan <strong>Form IHI Resmi</strong>. Klik tombol di bawah untuk langsung mengisi formulir pendaftaran.</p>
+                                <a href="{{ route('public.events.form_ihi', $event->id) }}" class="block w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-black uppercase text-[11px] tracking-wider text-center transition-all shadow-md">
+                                    Isi Form IHI &amp; Daftar Sekarang &rarr;
+                                </a>
+                            </div>
+                        @elseif($event->registration_type === 'external')
                             <!-- External Link Registration -->
                             <div class="space-y-3">
                                 <p class="text-[11px] text-slate-500 leading-relaxed font-semibold">Pendaftaran acara ini dikelola secara eksternal melalui platform mitra kami.</p>

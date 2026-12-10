@@ -92,8 +92,9 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tipe Registrasi</label>
-                        <select name="registration_type" id="registration_type" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-750 font-bold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" onchange="toggleExternalLinkField(this.value)">
+                        <select name="registration_type" id="registration_type" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-750 font-bold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" onchange="toggleRegistrationModeFields(this.value)">
                             <option value="public">Terbuka Umum (Publik)</option>
+                            <option value="form_ihi">Form IHI (Buat Form Langsung di Sini)</option>
                             <option value="identity_required">Wajib Masukkan Identitas (NIK/Instansi)</option>
                             <option value="logged_in">Wajib Daftar / Masuk Akun</option>
                             <option value="external">Link Eksternal</option>
@@ -125,6 +126,20 @@
                 <div id="external_link_container" class="hidden">
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Link Pendaftaran Eksternal (Mitra)</label>
                     <input type="url" name="external_link" id="external_link" placeholder="https://forms.gle/... atau https://wa.me/..." class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">
+                </div>
+
+                <!-- Form IHI Builder (Muncul langsung saat pilih Form IHI) -->
+                <div id="form_ihi_builder_container" class="hidden p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-800">Pembuat Form IHI Langsung</span>
+                            <span class="text-[11px] text-emerald-700/80">Susun pertanyaan formulir langsung di sini. Peserta akan diarahkan mengisi Form IHI saat mendaftar.</span>
+                        </div>
+                        <button type="button" onclick="addIhiFormFieldRow()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer shrink-0">
+                            + Tambah Kolom
+                        </button>
+                    </div>
+                    <div id="form_ihi_fields_list" class="space-y-2.5"></div>
                 </div>
 
                 <div class="p-3 bg-sky-50/60 rounded-xl border border-sky-200/80 space-y-2">
@@ -223,16 +238,69 @@
 </div>
 
 <script>
-    function toggleExternalLinkField(value) {
-        const container = document.getElementById('external_link_container');
-        const input = document.getElementById('external_link');
-        if (value === 'external') {
-            container.classList.remove('hidden');
-            input.setAttribute('required', 'required');
+    let ihiFormFieldIdx = 0;
+
+    function addIhiFormFieldRow() {
+        const list = document.getElementById('form_ihi_fields_list');
+        if (!list) return;
+        const idx = ihiFormFieldIdx++;
+        const row = document.createElement('div');
+        row.className = 'p-3 bg-white rounded-xl border border-emerald-100 space-y-2 shadow-3xs';
+        row.innerHTML =
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">' +
+                '<input type="text" name="form_ihi_fields[' + idx + '][name]" placeholder="Label Pertanyaan (Cth: Asal Instansi)" class="sm:col-span-2 p-2 border border-slate-200 rounded-lg text-xs" required>' +
+                '<select name="form_ihi_fields[' + idx + '][type]" onchange="toggleIhiOptionsInput(this, ' + idx + ')" class="p-2 border border-slate-200 rounded-lg text-xs font-semibold bg-white">' +
+                    '<option value="text">Teks Singkat</option>' +
+                    '<option value="textarea">Paragraf / Teks Panjang</option>' +
+                    '<option value="number">Angka</option>' +
+                    '<option value="select">Pilihan Dropdown</option>' +
+                    '<option value="file">Upload File</option>' +
+                '</select>' +
+            '</div>' +
+            '<div id="ihi_options_wrap_' + idx + '" class="hidden">' +
+                '<input type="text" name="form_ihi_fields[' + idx + '][options]" placeholder="Opsi dropdown dipisah koma (Cth: Mahasiswa, Umum, Dosen)" class="w-full p-2 border border-slate-200 rounded-lg text-xs">' +
+            '</div>' +
+            '<div class="flex items-center justify-between pt-1">' +
+                '<label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer">' +
+                    '<input type="checkbox" name="form_ihi_fields[' + idx + '][required]" value="1" checked class="rounded text-emerald-600"> Wajib Diisi' +
+                '</label>' +
+                '<button type="button" onclick="this.closest(\'.p-3\').remove()" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Hapus</button>' +
+            '</div>';
+        list.appendChild(row);
+    }
+
+    function toggleIhiOptionsInput(selectEl, idx) {
+        const wrap = document.getElementById('ihi_options_wrap_' + idx);
+        if (!wrap) return;
+        if (selectEl.value === 'select') {
+            wrap.classList.remove('hidden');
         } else {
-            container.classList.add('hidden');
-            input.removeAttribute('required');
-            input.value = '';
+            wrap.classList.add('hidden');
+        }
+    }
+
+    function toggleRegistrationModeFields(value) {
+        const extContainer = document.getElementById('external_link_container');
+        const extInput = document.getElementById('external_link');
+        const formIhiContainer = document.getElementById('form_ihi_builder_container');
+
+        if (value === 'external') {
+            extContainer.classList.remove('hidden');
+            extInput.setAttribute('required', 'required');
+        } else {
+            extContainer.classList.add('hidden');
+            extInput.removeAttribute('required');
+            extInput.value = '';
+        }
+
+        if (value === 'form_ihi') {
+            formIhiContainer.classList.remove('hidden');
+            const list = document.getElementById('form_ihi_fields_list');
+            if (list && list.children.length === 0) {
+                addIhiFormFieldRow();
+            }
+        } else {
+            formIhiContainer.classList.add('hidden');
         }
     }
 

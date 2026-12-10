@@ -47,7 +47,7 @@ class SuperEventController extends Controller
             'quota' => 'required|integer|min:1',
             'ticket_price' => 'nullable|integer|min:0',
             'status' => 'nullable|in:draft,published,closed',
-            'registration_type' => 'required|in:public,identity_required,external,logged_in',
+            'registration_type' => 'required|in:public,identity_required,form_ihi,external,logged_in',
             'external_link' => 'nullable|required_if:registration_type,external|url|max:500',
             'bank_name' => 'nullable|string|max:100',
             'bank_account_number' => 'nullable|string|max:80',
@@ -61,6 +61,27 @@ class SuperEventController extends Controller
         $bannerPath = null;
         if ($request->hasFile('banner')) {
             $bannerPath = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'event_banners');
+        }
+
+        $inlineFormSchema = [];
+        foreach ((array) $request->input('form_ihi_fields', []) as $fieldItem) {
+            $fName = trim((string) ($fieldItem['name'] ?? ''));
+            if ($fName === '') {
+                continue;
+            }
+            $fType = in_array($fieldItem['type'] ?? 'text', ['text', 'textarea', 'number', 'select', 'file'], true)
+                ? $fieldItem['type']
+                : 'text';
+            $options = [];
+            if ($fType === 'select' && !empty($fieldItem['options'])) {
+                $options = array_values(array_filter(array_map('trim', explode(',', (string) $fieldItem['options']))));
+            }
+            $inlineFormSchema[] = [
+                'name' => $fName,
+                'type' => $fType,
+                'options' => $options,
+                'required' => !empty($fieldItem['required']),
+            ];
         }
 
         $event = Event::create([
@@ -88,7 +109,7 @@ class SuperEventController extends Controller
             'payment_instructions' => $request->payment_instructions,
             'invitation_subject' => $request->invitation_subject,
             'invitation_body' => $request->invitation_body,
-            'form_schema' => []
+            'form_schema' => $inlineFormSchema
         ]);
 
         return redirect()->back()->with('success', 'Event "' . $event->title . '" berhasil disimpan!');
@@ -128,7 +149,7 @@ class SuperEventController extends Controller
             'status' => 'required|in:draft,published,closed',
             'event_category' => 'nullable|in:event,seminar,sosialisasi,workshop,webinar',
             'event_mode' => 'nullable|in:offline,online,hybrid',
-            'registration_type' => 'nullable|in:public,identity_required,external,logged_in',
+            'registration_type' => 'nullable|in:public,identity_required,form_ihi,external,logged_in',
             'online_meeting_link' => 'nullable|url|max:500',
             'quota' => 'required|integer|min:1',
             'ticket_price' => 'required|integer|min:0',
@@ -248,18 +269,29 @@ class SuperEventController extends Controller
 
     public function storeFormSchema(Request $request, $id)
     {
-        $request->validate(['field_name' => 'required|string|max:100', 'field_type' => 'required|in:text,number,file']);
+        $request->validate([
+            'field_name' => 'required|string|max:100',
+            'field_type' => 'required|in:text,textarea,number,select,file',
+            'field_options' => 'nullable|string|max:500',
+        ]);
         $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $options = [];
+        if ($request->field_type === 'select' && $request->filled('field_options')) {
+            $options = array_values(array_filter(array_map('trim', explode(',', (string) $request->field_options))));
+        }
 
         $schema = $event->form_schema ?? [];
         $schema[] = [
             'name' => trim($request->field_name),
             'type' => $request->field_type,
+            'options' => $options,
             'required' => $request->has('is_required')
         ];
 
         $event->update(['form_schema' => $schema]);
-        return redirect()->route('superadmin.events.dashboard', $id)->with('success', 'Atribut Formulir GForm sukses dipasang!');
+        return redirect()->back()->with('success', 'Atribut Formulir IHI sukses dipasang!');
     }
 
     public function deleteFormSchema($id, $index)

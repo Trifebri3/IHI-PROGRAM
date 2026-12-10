@@ -28,7 +28,7 @@ class EventTicketDeliveryService
 
         if ($user && empty($phone)) {
             $phone = UserBiodataValue::where('user_id', $user->id)
-                ->whereHas('field', function ($query) {
+                ->whereHas('biodataField', function ($query) {
                     $query->where('name', 'like', '%hp%')
                         ->orWhere('name', 'like', '%whatsapp%')
                         ->orWhere('name', 'like', '%wa%')

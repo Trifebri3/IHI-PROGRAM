@@ -123,6 +123,7 @@
                         <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tipe Pendaftaran</label>
                         <select name="registration_type" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
                             <option value="public" @selected($event->registration_type === 'public')>Terbuka Umum</option>
+                            <option value="form_ihi" @selected($event->registration_type === 'form_ihi')>Form IHI (Langsung Isi Form)</option>
                             <option value="identity_required" @selected($event->registration_type === 'identity_required')>Wajib Isi Identitas</option>
                             <option value="logged_in" @selected($event->registration_type === 'logged_in')>Wajib Daftar/Login Akun</option>
                             <option value="external" @selected($event->registration_type === 'external')>Link Eksternal</option>
@@ -192,10 +193,15 @@
                 <div>
                     <label class="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tipe Tampilan</label>
                     <select name="field_type" class="w-full p-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-700 font-medium">
-                        <option value="text">Ketikkan Deskripsi Teks</option>
+                        <option value="text">Teks Singkat</option>
+                        <option value="textarea">Paragraf / Teks Panjang</option>
                         <option value="number">Input Nilai Angka</option>
+                        <option value="select">Pilihan Dropdown (Pisah Koma)</option>
                         <option value="file">Upload Berkas File (PDF/Image)</option>
                     </select>
+                </div>
+                <div class="sm:col-span-3">
+                    <input type="text" name="field_options" placeholder="Khusus Pilihan Dropdown: isi opsi dipisah koma (Cth: Mahasiswa, Umum, Dosen)" class="w-full p-2 border border-slate-200 rounded-xl text-xs bg-white">
                 </div>
                 <div class="sm:col-span-3 flex justify-between items-center border-t pt-2 mt-1 border-slate-200/60">
                     <label class="flex items-center text-xs text-slate-500 font-bold cursor-pointer select-none">
