@@ -40,6 +40,7 @@ class AlumniApiController extends Controller
                 'avatar' => AuthController::resolveAvatarUrl($user),
                 'role' => AuthController::resolveUserRole($user),
                 'roles' => $user->getRoleNames()->values()->all(),
+                'managed_program_ids' => AuthController::getManagedProgramIds($user),
                 'status' => $user->status,
                 'has_piagam' => $hasCertificate || $hasPassedPiagam,
                 'is_verified_alumni' => $isVerifiedAlumni,
