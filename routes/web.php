@@ -746,6 +746,33 @@ Route::prefix('event-admin')->name('eventadmin.')->middleware(['auth', 'verified
     Route::post('/events/{id}/registrations/{registrationId}/send-invitation', [SuperEventController::class, 'sendInvitationOne'])->name('events.invitations.send_one');
 });
 
+Route::post('/care/submit', function (\Illuminate\Http\Request $request) {
+    $validated = $request->validate([
+        'service_type' => ['nullable', 'string', 'max:60'],
+        'subject' => ['required', 'string', 'max:220'],
+        'description' => ['required', 'string', 'max:3000'],
+    ]);
+
+    $u = auth()->user();
+    $res = \App\Services\CareClientService::submitTicket([
+        'source' => 'program',
+        'service_type' => $validated['service_type'] ?? 'consultation',
+        'subject' => $validated['subject'],
+        'description' => $validated['description'],
+        'user' => [
+            'external_id' => $u ? ('PRG-' . $u->id) : null,
+            'name' => $u?->name ?? $request->input('name', 'Pengguna Portal Program'),
+            'email' => $u?->email ?? $request->input('email'),
+        ],
+        'context' => [
+            'platform' => 'Portal Program',
+            'page_url' => $request->headers->get('referer'),
+        ],
+    ]);
+
+    return response()->json($res, ($res['success'] ?? false) ? 201 : 422);
+})->name('care.submit');
+
 Route::fallback(function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Log::warning('404 Not Found', [
         'uri' => $request->getRequestUri(),
