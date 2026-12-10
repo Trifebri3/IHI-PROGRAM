@@ -25,7 +25,9 @@ class AlumniApiController extends Controller
         $hasCertificate = AlumniCertificate::where('user_id', $user->id)->exists();
 
         $hasPiagam = class_exists(\App\Models\PiagamCertificate::class)
-            && \App\Models\PiagamCertificate::whereHas('registration', fn ($q) => $q->where('user_id', $user->id))->exists();
+            && \App\Models\PiagamCertificate::whereNotNull('published_at')
+                ->whereHas('registration', fn ($q) => $q->where('user_id', $user->id))
+                ->exists();
 
         $isVerifiedAlumni = $hasApprovedAlumni || $hasCertificate || $hasPiagam;
 
@@ -134,6 +136,7 @@ class AlumniApiController extends Controller
         $certUserIds = AlumniCertificate::pluck('user_id');
         $piagamUserIds = class_exists(\App\Models\PiagamCertificate::class)
             ? \App\Models\PiagamCertificate::with('registration:id,user_id')
+                ->whereNotNull('published_at')
                 ->get()
                 ->pluck('registration.user_id')
                 ->filter()
@@ -159,7 +162,8 @@ class AlumniApiController extends Controller
             ->groupBy('user_id');
 
         $piagamsByUser = class_exists(\App\Models\PiagamCertificate::class)
-            ? \App\Models\PiagamCertificate::with(['registration:id,user_id,batch', 'program'])
+            ? \App\Models\PiagamCertificate::with(['registration:id,user_id,batch,final_id_number', 'program'])
+                ->whereNotNull('published_at')
                 ->whereHas('registration', fn ($q) => $q->whereIn('user_id', $allUserIds))
                 ->get()
                 ->groupBy(fn ($p) => $p->registration?->user_id)
