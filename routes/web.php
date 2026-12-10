@@ -328,6 +328,14 @@ Route::prefix('superadmin')
 
         // Manajemen Sorotan & Kegiatan Publik (Beranda Utama)
         Route::get('/public-highlights', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'index'])->name('public-highlights.index');
+
+        // Manajemen Alumni Terpusat (Super Admin)
+        Route::get('/alumni', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'index'])->name('alumni.index');
+        Route::post('/alumni/sync-piagam', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'syncFromPiagam'])->name('alumni.sync-piagam');
+        Route::post('/alumni/manual', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'storeManual'])->name('alumni.store-manual');
+        Route::post('/alumni/verifications/{id}/process', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'processVerification'])->name('alumni.verifications.process');
+        Route::delete('/alumni/{userAlumni}', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'revoke'])->name('alumni.revoke');
+        Route::get('/alumni/export', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'exportCsv'])->name('alumni.export');
         Route::post('/public-highlights/store', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'store'])->name('public-highlights.store');
         Route::post('/public-highlights/{id}/toggle', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'toggle'])->name('public-highlights.toggle');
         Route::delete('/public-highlights/{id}/delete', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'destroy'])->name('public-highlights.delete');
