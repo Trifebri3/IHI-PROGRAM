@@ -52,16 +52,22 @@ class ProfileController extends Controller
 
         // Penanganan unggah foto profil
         if ($request->hasFile('profile_photo')) {
-            $existingProfile = UserProfile::where('user_id', $user->id)->first();
-            if ($existingProfile && $existingProfile->profile_photo_path) {
-                Storage::disk('public')->delete($existingProfile->profile_photo_path);
-            }
+            $path = \App\Services\ImageOptimizationService::storeSafeProfilePicture($request->file('profile_photo'), 'profiles');
+            if ($path) {
+                $existingProfile = UserProfile::where('user_id', $user->id)->first();
+                if ($existingProfile && $existingProfile->profile_photo_path) {
+                    \App\Services\ImageOptimizationService::deleteWithVariants($existingProfile->profile_photo_path);
+                }
 
-            $path = $request->file('profile_photo')->store('profiles', 'public');
-            UserProfile::updateOrCreate(
-                ['user_id' => $user->id],
-                ['profile_photo_path' => $path]
-            );
+                UserProfile::updateOrCreate(
+                    ['user_id' => $user->id],
+                    ['profile_photo_path' => $path]
+                );
+
+                $user->update([
+                    'profile_picture_url' => asset('storage/' . ltrim($path, '/')),
+                ]);
+            }
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');

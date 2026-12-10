@@ -105,6 +105,7 @@ Route::post('/events/{id}/attendance/submit', [\App\Http\Controllers\Public\Publ
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/picture', [\App\Http\Controllers\Api\ProfilePictureController::class, 'update'])->name('profile.picture.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 

@@ -62,15 +62,22 @@
             <h2 class="text-sm font-black text-slate-800 mb-6 uppercase tracking-wider">Informasi Akun</h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="flex flex-col items-center">
-                    <div class="w-32 h-32 rounded-full overflow-hidden bg-slate-200 border-4 border-white shadow-md mb-3">
-                        @if($profile && $profile->profile_photo_path)
-                            <img src="{{ asset('storage/' . $profile->profile_photo_path) }}" class="w-full h-full object-cover">
+                    <div class="w-32 h-32 rounded-full overflow-hidden bg-slate-200 border-4 border-white shadow-md mb-3 flex items-center justify-center">
+                        @if($user->profile_photo_url)
+                            <img id="identitas-photo-preview" src="{{ $user->profile_photo_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                            <span id="identitas-photo-initial" class="hidden font-bold text-2xl text-slate-400 uppercase">{{ substr($user->name, 0, 2) }}</span>
                         @else
-                            <div class="w-full h-full flex items-center justify-center font-bold text-2xl text-slate-400 bg-slate-300 uppercase">{{ substr($user->name, 0, 2) }}</div>
+                            <img id="identitas-photo-preview" src="" alt="{{ $user->name }}" class="hidden w-full h-full object-cover">
+                            <span id="identitas-photo-initial" class="font-bold text-2xl text-slate-400 uppercase">{{ substr($user->name, 0, 2) }}</span>
                         @endif
                     </div>
-                    <input type="file" name="profile_photo" id="profile_photo" class="hidden">
-                    <label for="profile_photo" class="cursor-pointer text-[10px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">Ganti Foto</label>
+                    <input type="file" name="profile_photo" id="profile_photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           onchange="handleProfilePhotoSelect(event, 'identitas-photo-preview', 'identitas-photo-initial')"
+                           class="hidden">
+                    <label for="profile_photo" class="cursor-pointer text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/60 px-3.5 py-1.5 rounded-lg transition">
+                        Ganti &amp; Crop Foto
+                    </label>
+                    <span class="text-[10px] text-slate-400 mt-1">JPG/PNG/WEBP maks 2MB</span>
                 </div>
                 <div class="md:col-span-2 space-y-4">
                     <div>
@@ -235,4 +242,6 @@
         </form>
     </div>
 </div>
+
+<x-profile-photo-cropper-modal preview-img-id="identitas-photo-preview" initial-span-id="identitas-photo-initial" />
 @endsection

@@ -33,6 +33,38 @@ class ImageOptimizationService
         return self::storeOptimizedImage($file, $directory, self::LOGO_MAX_WIDTH, false, self::MAX_LOGO_BYTES);
     }
 
+    /**
+     * Validasi keamanan ketat & simpan foto profil yang sudah di-crop/resize ke WebP standar (<= 512px, <= 80 KB).
+     * Mengembalikan path relatif jika valid, atau null jika file tidak valid/berbahaya.
+     */
+    public static function storeSafeProfilePicture(UploadedFile $file, string $directory = 'profiles'): ?string
+    {
+        $realPath = $file->getRealPath();
+        if (!$realPath || !is_file($realPath)) {
+            return null;
+        }
+
+        // Validasi header biner gambar asli (mencegah file PHP/SVG/polyglot menyamar sebagai gambar)
+        $info = @getimagesize($realPath);
+        $allowedMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+        if (!$info || empty($info[0]) || empty($info[1]) || !in_array(strtolower((string) ($info['mime'] ?? '')), $allowedMimes, true)) {
+            return null;
+        }
+
+        if (!self::canEncodeWebp()) {
+            return null;
+        }
+
+        $directory = trim($directory, '/');
+        $relativePath = "{$directory}/" . Str::uuid()->toString() . '.webp';
+        $absolutePath = Storage::disk('public')->path($relativePath);
+        self::ensureDirectoryExists(dirname($absolutePath));
+
+        $ok = self::optimizeFileToWebp($realPath, $absolutePath, 512, self::DEFAULT_QUALITY, 81920);
+
+        return $ok ? $relativePath : null;
+    }
+
     private static function storeOptimizedImage(
         UploadedFile $file,
         string $directory,

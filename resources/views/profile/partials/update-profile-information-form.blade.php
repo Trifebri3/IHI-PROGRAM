@@ -50,10 +50,16 @@
                 <label for="profile_photo" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Foto Profil
                 </label>
-                <input id="profile_photo" name="profile_photo" type="file" accept="image/jpeg,image/png,image/jpg,image/webp"
-                       onchange="previewAdminPhoto(event)"
-                       class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer">
-                <p class="mt-1 text-[11px] text-slate-400">JPG, PNG, atau WEBP maksimal 2 MB. Foto juga otomatis tersinkron ke E-Learning &amp; Portal Alumni.</p>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <input id="profile_photo" name="profile_photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                           onchange="handleProfilePhotoSelect(event, 'profile-photo-preview', 'profile-photo-initial')"
+                           class="hidden">
+                    <label for="profile_photo"
+                           class="inline-flex items-center gap-1.5 py-2 px-4 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70 transition cursor-pointer">
+                        Pilih, Crop &amp; Atur Foto
+                    </label>
+                </div>
+                <p class="mt-1.5 text-[11px] text-slate-400">JPG, JPEG, PNG, atau WEBP maks 2 MB. Bisa potong (crop) &amp; putar langsung, otomatis jadi WebP.</p>
                 <x-input-error class="mt-1" :messages="$errors->get('profile_photo')" />
             </div>
         </div>
@@ -106,23 +112,5 @@
         </div>
     </form>
 
-    <script>
-        function previewAdminPhoto(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const img = document.getElementById('profile-photo-preview');
-                const initial = document.getElementById('profile-photo-initial');
-                if (img) {
-                    img.src = e.target.result;
-                    img.classList.remove('hidden');
-                }
-                if (initial) {
-                    initial.classList.add('hidden');
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-    </script>
+    <x-profile-photo-cropper-modal preview-img-id="profile-photo-preview" initial-span-id="profile-photo-initial" />
 </section>

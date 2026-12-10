@@ -328,7 +328,7 @@ class GoogleSsoTest extends TestCase
         $this->assertTrue($superAdmin->isVerifiedAccount());
 
         // 3. Admin Program & Super Admin bisa upload foto profil via /profile
-        $fakePhoto = \Illuminate\Http\UploadedFile::fake()->create('avatar.jpg', 100, 'image/jpeg');
+        $fakePhoto = \Illuminate\Http\UploadedFile::fake()->image('avatar.jpg', 300, 300);
         $this->actingAs($adminProgram)
             ->patch(route('profile.update'), [
                 'name' => 'Admin Resmi IHI',

@@ -21,7 +21,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * @var list<string>
      */
 protected $fillable = [
-    'name', 'email', 'is_dummy', 'password', 'avatar', 'google_id', 'sso_token', 'sso_token_expires_at', 'must_change_password', 'is_blocked', 'is_forum_restricted'
+    'name', 'email', 'is_dummy', 'password', 'avatar', 'profile_picture_url', 'google_id', 'sso_token', 'sso_token_expires_at', 'must_change_password', 'is_blocked', 'is_forum_restricted'
 ];
 
     /**
@@ -101,6 +101,10 @@ protected $fillable = [
     {
         if ($this->profile && !empty($this->profile->profile_photo_path)) {
             return asset('storage/' . ltrim($this->profile->profile_photo_path, '/'));
+        }
+
+        if (!empty($this->profile_picture_url)) {
+            return $this->profile_picture_url;
         }
 
         return $this->avatar ?: null;

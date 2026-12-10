@@ -56,6 +56,9 @@ Route::post('/login', function (Request $request) {
 use App\Http\Controllers\Api\RegistrationApiController;
 
 Route::prefix('v1')->group(function () {
+    Route::post('/users/profile-picture', [\App\Http\Controllers\Api\ProfilePictureController::class, 'update'])
+        ->middleware('auth:sanctum');
+
     // Endpoint untuk menerima atau mensinkronisasikan data registrasi
     Route::post('/registrations/sync', [RegistrationApiController::class, 'syncRegistration']);
     
