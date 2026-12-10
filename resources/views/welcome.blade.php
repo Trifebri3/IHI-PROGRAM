@@ -121,23 +121,31 @@
         }
     </style>
 
-    <!-- Section: Event & Seminar Center -->
+    <!-- Section: Event & Tiket Resmi (Selalu Tampil di Beranda) -->
+    <section id="event-tiket-section" class="bg-white py-16 px-4 sm:px-6 lg:px-8 border-b border-slate-100">
+        <div class="max-w-7xl mx-auto space-y-10">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div class="space-y-2 text-center md:text-left">
+                    <span class="inline-block text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md uppercase tracking-wider font-mono">
+                        Event &amp; Ticketing Center
+                    </span>
+                    <h2 class="text-3xl font-black text-slate-850 tracking-tight">Daftar Event &amp; Tiket Resmi</h2>
+                    <p class="text-xs text-slate-500 max-w-xl leading-relaxed">
+                        Ikuti berbagai seminar, webinar, dan workshop Institut Hijau Indonesia. Tiket elektronik (E-Tiket) otomatis terkirim ke Email &amp; WhatsApp Anda.
+                    </p>
+                </div>
+                <div class="flex justify-center md:justify-end">
+                    <a href="{{ route('public.events.index') }}" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-black uppercase tracking-wider transition">
+                        Lihat Semua Event &amp; Tiket &rarr;
+                    </a>
+                </div>
+            </div>
+
     @if(isset($events) && $events->isNotEmpty())
         @php
             $firstEvent = $events->first();
             $otherEvents = $events->skip(1);
         @endphp
-        <div class="bg-white py-16 px-4 sm:px-6 lg:px-8 border-b border-slate-100">
-            <div class="max-w-7xl mx-auto space-y-10">
-                <div class="text-center space-y-2 mb-8">
-                    <span class="text-xs font-black text-emerald-700 bg-emerald-50 px-3 py-1 rounded-md uppercase tracking-wider font-mono">
-                        Agenda & Seminar Center
-                    </span>
-                    <h2 class="text-3xl font-black text-slate-850 tracking-tight">Agenda Event & Seminar</h2>
-                    <p class="text-xs text-slate-455 max-w-lg mx-auto leading-relaxed">
-                        Ikuti berbagai seminar, webinar, dan kegiatan menarik lainnya yang diselenggarakan oleh Institut Hijau Indonesia.
-                    </p>
-                </div>
 
                 @if($otherEvents->isEmpty())
                     <!-- SINGLE EVENT CARD: Centered Aligned & Clean Premium Rounded-3xl Card -->
@@ -276,9 +284,18 @@
 
                     </div>
                 @endif
-            </div>
+            @else
+                <div class="bg-slate-50/70 border border-dashed border-slate-200 rounded-3xl p-8 text-center flex flex-col items-center gap-3">
+                    <img src="{{ asset('images/icons/task.webp') }}" alt="Agenda Event" width="68" height="68" decoding="async" loading="lazy" class="w-16 h-16 object-contain ihi-icon-interactive">
+                    <h3 class="text-sm font-black text-slate-800">Belum Ada Event Terbuka Saat Ini</h3>
+                    <p class="text-xs text-slate-500 max-w-md">Pantau terus halaman Event &amp; Tiket untuk pendaftaran seminar, webinar, dan workshop terbaru.</p>
+                    <a href="{{ route('public.events.index') }}" class="mt-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold uppercase tracking-wider transition">
+                        Buka Katalog Event &amp; Tiket
+                    </a>
+                </div>
+            @endif
         </div>
-    @endif
+    </section>
 
     <!-- Section 3: Kegiatan & Sorotan Media (Positioned above Programs for premium CTA spotlight) -->
     @if($highlights->isNotEmpty())

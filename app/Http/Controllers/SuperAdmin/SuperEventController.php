@@ -46,6 +46,9 @@ class SuperEventController extends Controller
             'status' => 'nullable|in:draft,published,closed',
             'registration_type' => 'required|in:public,external,logged_in',
             'external_link' => 'nullable|required_if:registration_type,external|url|max:500',
+            'bank_name' => 'nullable|string|max:100',
+            'bank_account_number' => 'nullable|string|max:80',
+            'bank_account_name' => 'nullable|string|max:120',
             'payment_instructions' => 'nullable|string|max:2000',
             'banner' => 'nullable|image|max:3072'
         ]);
@@ -71,6 +74,9 @@ class SuperEventController extends Controller
             'auto_share_certificate' => $request->has('auto_share_certificate') ? (bool) $request->boolean('auto_share_certificate') : true,
             'whatsapp_notification_enabled' => $request->has('whatsapp_notification_enabled') ? (bool) $request->boolean('whatsapp_notification_enabled') : true,
             'email_notification_enabled' => $request->has('email_notification_enabled') ? (bool) $request->boolean('email_notification_enabled') : true,
+            'bank_name' => $request->bank_name,
+            'bank_account_number' => $request->bank_account_number,
+            'bank_account_name' => $request->bank_account_name,
             'payment_instructions' => $request->payment_instructions,
             'form_schema' => []
         ]);
@@ -91,7 +97,8 @@ class SuperEventController extends Controller
             'total_registrations' => $recapSubmissions->where('payment_status', '!=', 'cancelled')->count(),
             'paid_count' => $recapSubmissions->where('payment_status', 'paid')->count(),
             'free_count' => $recapSubmissions->where('payment_status', 'free')->count(),
-            'pending_count' => $recapSubmissions->where('payment_status', 'pending')->count(),
+            'pending_count' => $recapSubmissions->whereIn('payment_status', ['pending', 'waiting_approval'])->count(),
+            'waiting_approval_count' => $recapSubmissions->where('payment_status', 'waiting_approval')->count(),
             'attended_count' => $recapSubmissions->whereNotNull('attended_at')->count(),
             'total_revenue' => (int) $recapSubmissions->where('payment_status', 'paid')->sum('total_amount'),
             'wa_sent_count' => $recapSubmissions->whereNotNull('wa_sent_at')->count(),
@@ -111,6 +118,9 @@ class SuperEventController extends Controller
             'status' => 'required|in:draft,published,closed',
             'quota' => 'required|integer|min:1',
             'ticket_price' => 'required|integer|min:0',
+            'bank_name' => 'nullable|string|max:100',
+            'bank_account_number' => 'nullable|string|max:80',
+            'bank_account_name' => 'nullable|string|max:120',
             'payment_instructions' => 'nullable|string|max:2000',
         ]);
 
@@ -118,6 +128,9 @@ class SuperEventController extends Controller
             'status' => $validated['status'],
             'quota' => $validated['quota'],
             'ticket_price' => $validated['ticket_price'],
+            'bank_name' => $validated['bank_name'] ?? null,
+            'bank_account_number' => $validated['bank_account_number'] ?? null,
+            'bank_account_name' => $validated['bank_account_name'] ?? null,
             'payment_instructions' => $validated['payment_instructions'] ?? null,
             'auto_share_certificate' => $request->boolean('auto_share_certificate'),
             'whatsapp_notification_enabled' => $request->boolean('whatsapp_notification_enabled'),
@@ -141,7 +154,21 @@ class SuperEventController extends Controller
 
         $delivery = EventTicketDeliveryService::dispatchTicketNotifications($registration);
 
-        return redirect()->back()->with('success', 'Pembayaran dikonfirmasi & E-Tiket terkirim (Email: ' . ($delivery['email_sent'] ? 'OK' : 'Skip') . ', WA: ' . ($delivery['wa_sent'] ? 'OK' : 'Skip') . ').');
+        return redirect()->back()->with('success', 'Pembayaran di-ACC & E-Tiket terkirim (Email: ' . ($delivery['email_sent'] ? 'OK' : 'Skip') . ', WA: ' . ($delivery['wa_sent'] ? 'OK' : 'Skip') . ').');
+    }
+
+    public function rejectPayment(Request $request, $id, $registrationId)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $registration = EventRegistration::where('event_id', $event->id)->findOrFail($registrationId);
+        $registration->update([
+            'payment_status' => 'pending',
+            'payment_rejection_note' => $request->input('note', 'Bukti pembayaran ditolak atau belum jelas. Silakan unggah ulang bukti transfer yang valid.'),
+        ]);
+
+        return redirect()->back()->with('warning', 'Bukti pembayaran ditolak. Peserta diminta mengunggah ulang bukti transfer.');
     }
 
     public function shareCertificate($id, $registrationId)

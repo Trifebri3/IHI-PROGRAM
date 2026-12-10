@@ -167,11 +167,19 @@ class EventTicketingModuleTest extends TestCase
             'event_time' => '08:30',
             'quota' => 25,
             'ticket_price' => 50000,
+            'bank_name' => 'Bank Syariah Indonesia (BSI)',
+            'bank_account_number' => '7123456789',
+            'bank_account_name' => 'Institut Hijau Indonesia',
             'status' => 'published',
             'registration_type' => 'public',
             'auto_share_certificate' => true,
             'form_schema' => [],
         ]);
+
+        // Katalog publik /events menampilkan event
+        $this->get(route('public.events.index'))
+            ->assertStatus(200)
+            ->assertSee('Bootcamp Kepemimpinan Hijau');
 
         $this->post("/events/{$event->id}/register", [
             'guest_name' => 'Budi Santoso',
@@ -183,20 +191,43 @@ class EventTicketingModuleTest extends TestCase
         $this->assertEquals('pending', $reg->payment_status);
         $this->assertEquals(50000, $reg->total_amount);
 
-        // Halaman checkout dapat diakses
+        // Halaman checkout menampilkan info rekening tujuan
         $this->get(route('public.events.checkout', $reg->ticket_number))
             ->assertStatus(200)
-            ->assertSee('50.000');
+            ->assertSee('50.000')
+            ->assertSee('7123456789')
+            ->assertSee('Bank Syariah Indonesia (BSI)');
 
-        // Konfirmasi pembayaran checkout publik
+        // Submit tanpa bukti transfer ditolak validasi
         $this->post(route('public.events.checkout.confirm', $reg->ticket_number), [
-            'payment_method' => 'qris',
-        ])->assertRedirect(route('public.events.ticket', $reg->ticket_number));
+            'payment_method' => 'transfer_bank',
+        ])->assertSessionHasErrors('payment_proof');
+
+        // Unggah bukti transfer valid -> status menjadi waiting_approval (Menunggu ACC)
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $proofFile = \Illuminate\Http\UploadedFile::fake()->image('bukti-transfer.jpg');
+
+        $this->post(route('public.events.checkout.confirm', $reg->ticket_number), [
+            'payment_method' => 'transfer_bank',
+            'payment_reference' => 'TRX-BSI-001',
+            'payment_proof' => $proofFile,
+        ])->assertRedirect(route('public.events.checkout', $reg->ticket_number));
+
+        $reg->refresh();
+        $this->assertEquals('waiting_approval', $reg->payment_status);
+        $this->assertNotNull($reg->payment_proof_path);
+        $this->assertNull($reg->wa_sent_at);
+
+        // Admin ACC pembayaran -> status paid & E-Tiket terkirim ke Email + WA
+        $this->actingAs($admin)
+            ->post(route('superadmin.events.payment.confirm', [$event->id, $reg->id]))
+            ->assertRedirect();
 
         $reg->refresh();
         $this->assertEquals('paid', $reg->payment_status);
         $this->assertNotNull($reg->paid_at);
         $this->assertNotNull($reg->wa_sent_at);
+        $this->assertNotNull($reg->email_sent_at);
 
         // Check-in scanner mencatat kehadiran & auto-share piagam
         $this->actingAs($admin)

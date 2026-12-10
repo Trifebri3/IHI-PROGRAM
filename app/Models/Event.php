@@ -14,7 +14,8 @@ class Event extends Model
         'quota', 'ticket_price', 'ticket_tiers', 'banner_path', 'attendance_token', 'certificate_template_path',
         'is_attendance_open', 'registration_type', 'status', 'external_link', 'attendance_form_schema',
         'certificate_link', 'auto_share_certificate', 'whatsapp_notification_enabled', 'email_notification_enabled',
-        'payment_instructions', 'attendance_method', 'attendance_require_ticket'
+        'payment_instructions', 'bank_name', 'bank_account_number', 'bank_account_name',
+        'attendance_method', 'attendance_require_ticket'
     ];
 
     // WAJIB: Casting otomatis format teks blob menjadi array

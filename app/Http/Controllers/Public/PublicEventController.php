@@ -17,6 +17,15 @@ use chillerlan\QRCode\QROptions;
 
 class PublicEventController extends Controller
 {
+    public function index()
+    {
+        $events = Event::where('status', 'published')
+            ->orderBy('event_date', 'asc')
+            ->get();
+
+        return view('public.events-index', compact('events'));
+    }
+
     public function show($id)
     {
         $event = is_numeric($id)
@@ -295,7 +304,7 @@ class PublicEventController extends Controller
             ->where('ticket_number', $ticketNumber)
             ->firstOrFail();
 
-        if ($registration->payment_status !== 'pending') {
+        if (!in_array($registration->payment_status, ['pending', 'waiting_approval'], true)) {
             return redirect()->route('public.events.ticket', $registration->ticket_number);
         }
 
@@ -307,6 +316,11 @@ class PublicEventController extends Controller
         $request->validate([
             'payment_method' => 'nullable|string|max:50',
             'payment_reference' => 'nullable|string|max:100',
+            'payment_proof' => 'required|image|mimes:jpg,jpeg,png,webp|max:4096',
+        ], [
+            'payment_proof.required' => 'Bukti pembayaran wajib diunggah sebelum mengirim konfirmasi.',
+            'payment_proof.image' => 'Bukti pembayaran harus berupa file gambar (JPG, PNG, atau WebP).',
+            'payment_proof.max' => 'Ukuran bukti pembayaran maksimal 4 MB.',
         ]);
 
         $registration = DB::transaction(function () use ($request, $ticketNumber) {
@@ -314,21 +328,23 @@ class PublicEventController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($reg->payment_status === 'pending') {
+            $proofPath = $request->file('payment_proof')->store('event_payment_proofs/' . $reg->event_id, 'public');
+
+            if (in_array($reg->payment_status, ['pending', 'waiting_approval'], true)) {
                 $reg->update([
-                    'payment_status' => 'paid',
-                    'paid_at' => now(),
-                    'payment_reference' => $request->input('payment_reference') ?: ('PAY-' . strtoupper(Str::random(8))),
+                    'payment_status' => 'waiting_approval',
+                    'payment_proof_path' => $proofPath,
+                    'payment_submitted_at' => now(),
+                    'payment_rejection_note' => null,
+                    'payment_reference' => $request->input('payment_reference') ?: ('PROOF-' . strtoupper(Str::random(8))),
                 ]);
             }
 
             return $reg->fresh(['event', 'user']);
         });
 
-        EventTicketDeliveryService::dispatchTicketNotifications($registration);
-
-        return redirect()->route('public.events.ticket', $registration->ticket_number)
-            ->with('success', 'Pembayaran berhasil dikonfirmasi! E-Tiket resmi telah dikirim ke Email & WhatsApp Anda.');
+        return redirect()->route('public.events.checkout', $registration->ticket_number)
+            ->with('success', 'Bukti pembayaran berhasil diunggah! Status tiket Anda sedang MENUNGGU ACC Admin. E-Tiket akan otomatis dikirim ke Email & WhatsApp setelah disetujui.');
     }
 
     public function showCertificate($token)

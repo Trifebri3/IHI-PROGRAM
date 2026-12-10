@@ -94,6 +94,20 @@
                         Simpan Pengaturan
                     </button>
                 </div>
+                <div class="sm:col-span-4 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bank / E-Wallet Tujuan</label>
+                        <input type="text" name="bank_name" value="{{ $event->bank_name }}" placeholder="Cth: BSI / Bank Mandiri" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nomor Rekening</label>
+                        <input type="text" name="bank_account_number" value="{{ $event->bank_account_number }}" placeholder="Cth: 7123456789" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Atas Nama Rekening</label>
+                        <input type="text" name="bank_account_name" value="{{ $event->bank_account_name }}" placeholder="Cth: Yayasan Institut Hijau Indonesia" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+                    </div>
+                </div>
                 <div class="sm:col-span-4 flex flex-wrap gap-5 pt-1 text-xs font-semibold text-slate-600">
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" name="auto_share_certificate" value="1" @checked($event->auto_share_certificate ?? true) class="rounded text-emerald-600"> Auto-Share Piagam saat Check-In
@@ -389,6 +403,7 @@
                     <tr class="bg-slate-50 text-slate-600 font-bold uppercase border-b border-slate-100 tracking-wider">
                         <th class="p-3.5">Identitas Anggota / Email</th>
                         <th class="p-3.5">Waktu Klaim Tiket</th>
+                        <th class="p-3.5">Pembayaran &amp; ACC</th>
                         <th class="p-3.5">Data Rekap Formulir Kustom</th>
                         <th class="p-3.5 text-center">Status Absensi Presensi</th>
                     </tr>
@@ -411,6 +426,46 @@
                             <td class="p-3.5 text-slate-500 font-mono text-[11px]">
                                 {{ $sub->created_at->format('d M Y') }}
                                 <div class="text-[10px] text-slate-400 font-normal mt-0.5">{{ $sub->created_at->format('H:i') }} WIB</div>
+                            </td>
+                            <td class="p-3.5 space-y-2">
+                                <div>
+                                    @if($sub->payment_status === 'paid')
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200">LUNAS (Rp {{ number_format($sub->total_amount, 0, ',', '.') }})</span>
+                                    @elseif($sub->payment_status === 'free')
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600">GRATIS</span>
+                                    @elseif($sub->payment_status === 'waiting_approval')
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200">MENUNGGU ACC</span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200">BELUM BAYAR</span>
+                                    @endif
+                                </div>
+
+                                @if($sub->payment_proof_path)
+                                    <div>
+                                        <a href="{{ asset('storage/' . $sub->payment_proof_path) }}" target="_blank" class="text-[11px] font-bold text-sky-700 underline hover:text-sky-900">
+                                            Lihat Bukti Transfer &rarr;
+                                        </a>
+                                    </div>
+                                @endif
+
+                                @if(in_array($sub->payment_status, ['waiting_approval', 'pending']) && $sub->total_amount > 0)
+                                    <div class="flex flex-wrap gap-1.5 pt-1">
+                                        <form action="{{ route('superadmin.events.payment.confirm', [$event->id, $sub->id]) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer">
+                                                ACC &amp; Kirim E-Tiket
+                                            </button>
+                                        </form>
+                                        @if($sub->payment_status === 'waiting_approval')
+                                            <form action="{{ route('superadmin.events.payment.reject', [$event->id, $sub->id]) }}" method="POST">
+                                                @csrf
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold cursor-pointer">
+                                                    Tolak
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                @endif
                             </td>
                             <td class="p-3.5 space-y-1.5 max-w-xs">
                                 @forelse($sub->form_values ?? [] as $val)

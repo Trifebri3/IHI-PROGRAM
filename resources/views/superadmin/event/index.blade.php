@@ -86,6 +86,15 @@
                     </label>
                 </div>
 
+                <div class="p-3 bg-emerald-50/50 rounded-xl border border-emerald-200/80 space-y-2.5">
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-emerald-800">Info Rekening (Jika Event Berbayar)</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" name="bank_name" placeholder="Nama Bank / E-Wallet (Cth: BSI / BCA)" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white outline-none">
+                        <input type="text" name="bank_account_number" placeholder="No. Rekening" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white outline-none">
+                    </div>
+                    <input type="text" name="bank_account_name" placeholder="Atas Nama Rekening (Cth: Institut Hijau Indonesia)" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white outline-none">
+                </div>
+
                 <div id="external_link_container" class="hidden">
                     <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Link Pendaftaran Eksternal (Mitra)</label>
                     <input type="url" name="external_link" id="external_link" placeholder="https://forms.gle/... atau https://wa.me/..." class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">

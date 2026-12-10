@@ -54,8 +54,11 @@ Route::get('/', function () {
           ->first();
     }
 
-    // Fetch upcoming events for landing page slider
-    $events = \App\Models\Event::where('event_date', '>=', now()->toDateString())->orderBy('event_date', 'asc')->get();
+    // Fetch upcoming published events for landing page slider
+    $events = \App\Models\Event::where('status', 'published')
+        ->where('event_date', '>=', now()->toDateString())
+        ->orderBy('event_date', 'asc')
+        ->get();
 
     // Fetch 10 random registrations to populate the interactive capsules ("nozzles")
     $randomRegistrations = \App\Models\Registration::whereNotNull('motivation')
@@ -84,6 +87,7 @@ Route::get('/highlights/{id}/click', function ($id) {
     return redirect()->away($highlight->link_url);
 })->name('public.highlights.click');
 
+Route::get('/events', [\App\Http\Controllers\Public\PublicEventController::class, 'index'])->name('public.events.index');
 Route::get('/events/ticket/{ticket_number}', [\App\Http\Controllers\Public\PublicEventController::class, 'showTicket'])->name('public.events.ticket');
 Route::get('/events/checkout/{ticket_number}', [\App\Http\Controllers\Public\PublicEventController::class, 'showCheckout'])->name('public.events.checkout');
 Route::post('/events/checkout/{ticket_number}/confirm', [\App\Http\Controllers\Public\PublicEventController::class, 'confirmCheckout'])->name('public.events.checkout.confirm');
@@ -340,6 +344,7 @@ Route::prefix('superadmin')
         Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
         Route::post('/events/{id}/pricing-status', [SuperEventController::class, 'updatePricingAndStatus'])->name('events.pricing.update');
         Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
+        Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
         Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
         Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
 
@@ -714,6 +719,7 @@ Route::prefix('event-admin')->name('eventadmin.')->middleware(['auth', 'verified
     Route::get('/events/scan-checkin/{ticket_number}', [SuperEventController::class, 'scanCheckin'])->name('events.scan-checkin');
     Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
     Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
+    Route::post('/events/{id}/registrations/{registrationId}/reject-payment', [SuperEventController::class, 'rejectPayment'])->name('events.payment.reject');
     Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
     Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
 });

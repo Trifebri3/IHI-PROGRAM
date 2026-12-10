@@ -25,6 +25,7 @@
                     <div class="hidden md:flex items-center gap-6">
                         <a href="/" class="text-sm font-semibold text-slate-600 hover:text-emerald-600 transition-colors">Beranda</a>
                         <a href="{{ route('public.program.index') }}" class="text-sm font-semibold text-slate-600 hover:text-emerald-600 transition-colors">Lihat Program</a>
+                        <a href="{{ route('public.events.index') }}" class="text-sm font-semibold text-slate-600 hover:text-emerald-600 transition-colors">Event &amp; Tiket</a>
                         <a href="https://e-learning.instituthijauindonesia.or.id/speakers"
    class="text-sm font-semibold text-slate-600 hover:text-emerald-600 transition-colors">
     Narasumber & Tim
@@ -86,6 +87,10 @@
 
 <a href="{{ route('public.program.index') }}" class="block px-3 py-2 rounded-lg text-base font-semibold text-slate-600 hover:bg-slate-50 hover:text-emerald-600">
     Lihat Program
+</a>
+
+<a href="{{ route('public.events.index') }}" class="block px-3 py-2 rounded-lg text-base font-semibold text-slate-600 hover:bg-slate-50 hover:text-emerald-600">
+    Event &amp; Tiket
 </a>
 
 <a href="https://e-learning.instituthijauindonesia.or.id/speakers" class="block px-3 py-2 rounded-lg text-base font-semibold text-slate-600 hover:bg-slate-50 hover:text-emerald-600">
