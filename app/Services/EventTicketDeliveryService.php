@@ -15,6 +15,24 @@ use Illuminate\Support\Str;
 class EventTicketDeliveryService
 {
     /**
+     * Pastikan registrasi lama maupun baru selalu memiliki nomor tiket unik.
+     */
+    public static function ensureTicketNumber(EventRegistration $registration): string
+    {
+        if (!empty($registration->ticket_number)) {
+            return $registration->ticket_number;
+        }
+
+        do {
+            $ticket = 'IHI-EVT-' . strtoupper(Str::random(8));
+        } while (EventRegistration::where('ticket_number', $ticket)->exists());
+
+        $registration->forceFill(['ticket_number' => $ticket])->saveQuietly();
+
+        return $ticket;
+    }
+
+    /**
      * Ambil nama, email, dan nomor WhatsApp peserta (mendukung akun terdaftar & tamu publik).
      */
     public static function resolveAttendeeContact(EventRegistration $registration): array
@@ -68,9 +86,10 @@ class EventTicketDeliveryService
     public static function dispatchTicketNotifications(EventRegistration $registration): array
     {
         $registration->loadMissing(['event', 'user']);
+        $ticketNumber = self::ensureTicketNumber($registration);
         $event = $registration->event;
         $contact = self::resolveAttendeeContact($registration);
-        $ticketUrl = route('public.events.ticket', $registration->ticket_number);
+        $ticketUrl = route('public.events.ticket', $ticketNumber);
         $attendanceUrl = route('public.events.attendance', $event->id);
         $dateText = date('d M Y', strtotime($event->event_date));
 
@@ -171,6 +190,7 @@ class EventTicketDeliveryService
     public static function sendOnlineInvitationEmail(EventRegistration $registration): bool
     {
         $registration->loadMissing(['event', 'user']);
+        $ticketNumber = self::ensureTicketNumber($registration);
         $event = $registration->event;
         $contact = self::resolveAttendeeContact($registration);
 
@@ -198,13 +218,13 @@ class EventTicketDeliveryService
             '{waktu}' => $event->event_time,
             '{lokasi}' => $event->location,
             '{link_meeting}' => $meetingLink,
-            '{nomor_tiket}' => $registration->ticket_number,
+            '{nomor_tiket}' => $ticketNumber,
         ];
 
         $subject = strtr(trim((string) ($event->invitation_subject ?: $defaultSubject)), $replacements);
         $rawBody = trim((string) ($event->invitation_body ?: $defaultBody));
         $formattedBodyHtml = nl2br(e(strtr($rawBody, $replacements)));
-        $ticketUrl = route('public.events.ticket', $registration->ticket_number);
+        $ticketUrl = route('public.events.ticket', $ticketNumber);
 
         try {
             Mail::send([], [], function ($message) use ($contact, $subject, $formattedBodyHtml, $meetingLink, $ticketUrl, $categoryLabel, $event) {

@@ -157,9 +157,10 @@ class PesertaEventController extends Controller
             ->where('payment_status', '!=', 'cancelled')
             ->firstOrFail();
 
+        $ticketNumber = EventTicketDeliveryService::ensureTicketNumber($myRegistration);
         $qrCodeUri = null;
-        if (!empty($myRegistration->ticket_number) && in_array($myRegistration->payment_status, ['free', 'paid'], true)) {
-            $qrCodeUri = EventTicketDeliveryService::buildTicketQrDataUri($myRegistration->ticket_number);
+        if (in_array($myRegistration->payment_status, ['free', 'paid'], true)) {
+            $qrCodeUri = EventTicketDeliveryService::buildTicketQrDataUri($ticketNumber);
         }
 
         return view('pesertabiasa.event.dashboard', compact('event', 'myRegistration', 'qrCodeUri'));
