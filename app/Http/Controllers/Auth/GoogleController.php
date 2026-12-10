@@ -24,7 +24,7 @@ class GoogleController extends Controller
     public function redirect(Request $request)
     {
         $requestedIntended = (string) $request->query('intended', 'program');
-        $intended = in_array($requestedIntended, ['elearning', 'alumni'], true)
+        $intended = in_array($requestedIntended, ['elearning', 'alumni', 'forum'], true)
             ? $requestedIntended
             : 'program';
 
@@ -54,6 +54,7 @@ class GoogleController extends Controller
         $intended = 'program';
         $lmsUrl = rtrim(config('services.lms.url', 'https://e-learning.instituthijauindonesia.or.id'), '/');
         $alumniUrl = rtrim(config('services.alumni.url', 'https://alumni.instituthijauindonesia.or.id'), '/');
+        $forumUrl = rtrim(config('services.forum.url', 'https://forum.instituthijauindonesia.or.id'), '/');
 
         // 1. Validasi & decode state OAuth terenkripsi
         $rawState = $request->query('state');
@@ -63,7 +64,7 @@ class GoogleController extends Controller
                 if (!is_array($decoded) || ($decoded['expires_at'] ?? 0) < now()->timestamp) {
                     return $this->failedRedirect('program', $lmsUrl, $alumniUrl, 'Sesi login Google telah kedaluwarsa. Silakan coba lagi.');
                 }
-                if (in_array($decoded['intended'] ?? 'program', ['elearning', 'alumni'], true)) {
+                if (in_array($decoded['intended'] ?? 'program', ['elearning', 'alumni', 'forum'], true)) {
                     $intended = $decoded['intended'];
                 }
             } catch (\Throwable $e) {
@@ -213,6 +214,11 @@ class GoogleController extends Controller
                 return redirect()->away($alumniUrl . '/sso/callback?token=' . urlencode($ssoToken));
             }
 
+            if ($intended === 'forum') {
+                $ssoToken = SSOController::issueOneTimeToken($user);
+                return redirect()->away($forumUrl . '/sso/callback?token=' . urlencode($ssoToken));
+            }
+
             // 6. Jika login/registrasi berasal dari Portal Program, masuk ke dashboard
             // (Middleware biodata, identity-gate, dan terms otomatis mengarahkan user baru untuk melengkapi data)
             return redirect()->intended(route('dashboard', absolute: false));
@@ -242,6 +248,11 @@ class GoogleController extends Controller
 
         if ($intended === 'alumni') {
             return redirect()->away($alumniUrl . '/?error=' . urlencode($errorCode));
+        }
+
+        if ($intended === 'forum') {
+            $forumUrl = rtrim(config('services.forum.url', 'https://forum.instituthijauindonesia.or.id'), '/');
+            return redirect()->away($forumUrl . '/login?error=' . urlencode($errorCode));
         }
 
         return redirect()->route('login')->with('error', $message);

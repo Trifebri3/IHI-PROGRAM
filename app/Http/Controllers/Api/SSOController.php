@@ -70,6 +70,28 @@ class SSOController extends Controller
     }
 
     /**
+     * GET /sso/forum (Web Route, middleware: auth)
+     * Redirect langsung user yang sudah login di Portal Program ke Green Forum Standalone.
+     */
+    public function redirectToForum(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->is_blocked) {
+            return redirect()->route('dashboard')->with('error', 'Akun Anda sedang ditangguhkan oleh admin.');
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $forumUrl = rtrim(config('services.forum.url', 'https://forum.instituthijauindonesia.or.id'), '/');
+
+        return redirect()->away($forumUrl . '/sso/callback?token=' . urlencode($token));
+    }
+
+    /**
      * POST /api/sso/login (Legacy API Key login)
      */
     public function loginApi(Request $request)

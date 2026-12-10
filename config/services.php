@@ -36,6 +36,10 @@ return [
     'url' => rtrim(env('ALUMNI_URL', 'https://alumni.instituthijauindonesia.or.id'), '/'),
 ],
 
+'forum' => [
+    'url' => rtrim(env('FORUM_URL', 'https://forum.instituthijauindonesia.or.id'), '/'),
+],
+
 'alumni_client' => [
     'key' => env('ALUMNI_CLIENT_KEY'),
 ],
