@@ -713,7 +713,7 @@
                     <button type="submit" class="w-full py-2 bg-slate-800 hover:bg-black text-white font-bold text-[11px] rounded-xl uppercase tracking-wider cursor-pointer">
                         Simpan Syarat Redeem
                     </button>
-                    <button type="button" onclick="document.querySelector('[data-evt-tab=formulir]')?.click(); setTimeout(() => document.getElementById('survey-builder-card')?.scrollIntoView({behavior:'smooth'}), 100);" class="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] rounded-xl cursor-pointer">
+                    <button type="button" onclick="if (typeof switchEventTab === 'function') { switchEventTab('formulir'); } else { document.querySelector('[data-tab-btn=formulir]')?.click(); } setTimeout(() => document.getElementById('survey-builder-card')?.scrollIntoView({behavior:'smooth'}), 100);" class="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] rounded-xl cursor-pointer">
                         Atur Pertanyaan Angket / Survey Kepuasan ({{ count($event->attendance_form_schema ?? []) }})
                     </button>
                 </form>
