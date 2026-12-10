@@ -108,4 +108,103 @@ class AlumniApiController extends Controller
             'data' => $certificates
         ]);
     }
+
+    /**
+     * Bulk export all verified alumni for auto-sync to alumni.instituthijauindonesia.or.id
+     */
+    public function directorySync(Request $request)
+    {
+        $clientKey = $request->header('X-ALUMNI-CLIENT-KEY');
+        $lmsKey = $request->header('X-LMS-API-KEY');
+        $expectedClientKey = config('services.alumni_client.key');
+        $expectedLmsKey = config('services.lms_api_key');
+
+        $authorized = (!empty($expectedClientKey) && hash_equals((string) $expectedClientKey, (string) $clientKey))
+            || (!empty($expectedLmsKey) && hash_equals((string) $expectedLmsKey, (string) $lmsKey));
+
+        if (! $authorized) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized: Invalid sync API key.',
+            ], 403);
+        }
+
+        $approvedUserIds = UserAlumni::where('verification_status', 'approved')->pluck('user_id');
+        $certUserIds = AlumniCertificate::pluck('user_id');
+        $passedUserIds = \Illuminate\Support\Facades\DB::table('registrations')
+            ->where('status', 'passed')
+            ->pluck('user_id');
+
+        $allUserIds = $approvedUserIds
+            ->merge($certUserIds)
+            ->merge($passedUserIds)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $users = \App\Models\User::with(['alumniProfile', 'biodata'])
+            ->whereIn('id', $allUserIds)
+            ->orderBy('id')
+            ->get();
+
+        $userAlumniByUser = UserAlumni::with('alumniProgram.program')
+            ->whereIn('user_id', $allUserIds)
+            ->where('verification_status', 'approved')
+            ->get()
+            ->groupBy('user_id');
+
+        $passedRegsByUser = \App\Models\Registration::with('program')
+            ->whereIn('user_id', $allUserIds)
+            ->where('status', 'passed')
+            ->get()
+            ->groupBy('user_id');
+
+        $items = $users->map(function ($user) use ($userAlumniByUser, $passedRegsByUser) {
+            $programs = [];
+            foreach ($userAlumniByUser->get($user->id, collect()) as $ua) {
+                $progName = $ua->alumniProgram?->program?->name ?? $ua->alumniProgram?->name;
+                if ($progName) {
+                    $programs[$progName] = [
+                        'program_id' => $ua->alumniProgram?->program_id,
+                        'program_name' => $progName,
+                        'batch' => (string) ($ua->alumniProgram?->year ?? ''),
+                    ];
+                }
+            }
+            foreach ($passedRegsByUser->get($user->id, collect()) as $reg) {
+                $progName = $reg->program?->name;
+                if ($progName && ! isset($programs[$progName])) {
+                    $programs[$progName] = [
+                        'program_id' => $reg->program_id,
+                        'program_name' => $progName,
+                        'batch' => (string) ($reg->batch ?? ''),
+                    ];
+                }
+            }
+
+            $biodata = $user->biodata;
+            $profile = $user->alumniProfile;
+
+            return [
+                'master_user_id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'avatar' => AuthController::resolveAvatarUrl($user),
+                'role' => AuthController::resolveUserRole($user),
+                'alumni_number' => $profile?->alumni_number,
+                'bio' => $profile?->bio,
+                'province' => $biodata?->province ?? $biodata?->provinsi ?? null,
+                'city' => $biodata?->city ?? $biodata?->kota ?? null,
+                'profession' => $biodata?->occupation ?? $biodata?->pekerjaan ?? null,
+                'organization' => $biodata?->institution ?? $biodata?->instansi ?? null,
+                'programs' => array_values($programs),
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'count' => $items->count(),
+            'data' => $items,
+        ]);
+    }
 }
