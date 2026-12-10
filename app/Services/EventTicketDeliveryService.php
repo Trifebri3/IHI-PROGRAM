@@ -235,6 +235,10 @@ class EventTicketDeliveryService
                     ");
             });
 
+            $registration->forceFill([
+                'invitation_sent_at' => now(),
+            ])->saveQuietly();
+
             return true;
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim email undangan online: ' . $e->getMessage(), [

@@ -102,12 +102,9 @@
                     <p class="text-xs text-slate-500 mt-0.5">Cek bukti transfer lalu klik <strong>ACC &amp; Kirim E-Tiket</strong> agar tiket otomatis terkirim ke Email &amp; WhatsApp peserta.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <form action="{{ route('superadmin.events.invitations.send', $event->id) }}" method="POST">
-                        @csrf
-                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer">
-                            Kirim Undangan Email
-                        </button>
-                    </form>
+                    <button type="button" onclick="toggleBatchInvitationPanel()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer">
+                        Kirim Undangan Email (Batch)
+                    </button>
                     <form action="{{ route('superadmin.events.certificate.bulk_share', $event->id) }}" method="POST">
                         @csrf
                         <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer">
@@ -117,6 +114,42 @@
                     <a href="{{ route('superadmin.events.recap.print', $event->id) }}" target="_blank" class="px-3.5 py-2 bg-slate-800 hover:bg-black text-white font-extrabold rounded-xl text-[11px] transition uppercase tracking-wider">
                         Cetak Rekap
                     </a>
+                </div>
+            </div>
+
+            <!-- Panel Pengiriman Undangan Email Bertahap (Batch + Jeda Acak 8-15 Detik + Istirahat 30 Detik / 10 Akun) -->
+            <div id="batch-invitation-panel" class="hidden p-5 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-sky-200/70 pb-3">
+                    <div>
+                        <h3 class="text-sm font-black text-sky-950">Pengiriman Undangan Email Bertahap (Anti-Spam)</h3>
+                        <p class="text-xs text-sky-800/80 mt-0.5">
+                            Setiap akun menunggu jeda acak <strong>8–15 detik</strong> sebelum terkirim, dan otomatis istirahat <strong>30 detik</strong> setiap <strong>10 akun</strong> terkirim.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <select id="batch-size-select" class="p-2 border border-sky-200 rounded-xl text-xs font-bold bg-white text-slate-700">
+                            <option value="10">Batch 10 Peserta</option>
+                            <option value="20">Batch 20 Peserta</option>
+                            <option value="50">Batch 50 Peserta</option>
+                            <option value="all">Semua yang Belum Terkirim</option>
+                        </select>
+                        <button type="button" id="btn-start-batch" onclick="startBatchInvitation()" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black uppercase tracking-wider cursor-pointer">
+                            Mulai Kirim Batch
+                        </button>
+                        <button type="button" id="btn-stop-batch" onclick="stopBatchInvitation()" class="hidden px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider cursor-pointer">
+                            Hentikan
+                        </button>
+                    </div>
+                </div>
+
+                <div id="batch-progress-box" class="hidden space-y-2">
+                    <div class="flex items-center justify-between text-xs font-bold text-sky-900">
+                        <span id="batch-status-text">Menyiapkan antrean...</span>
+                        <span id="batch-counter-text">0 / 0</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-sky-200">
+                        <div id="batch-progress-bar" class="h-full bg-sky-600 transition-all duration-300" style="width: 0%"></div>
+                    </div>
                 </div>
             </div>
 
@@ -217,6 +250,33 @@
                                             BELUM PRESENSI
                                         </span>
                                     @endif
+
+                                    <!-- Status Undangan Email & Tombol Kirim Manual Satu-Satu -->
+                                    <div class="pt-1 space-y-1">
+                                        @if($sub->invitation_sent_at)
+                                            <span id="inv-badge-{{ $sub->id }}" class="inline-block px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
+                                                Undangan Terkirim ({{ $sub->invitation_sent_at->format('d M H:i') }})
+                                            </span>
+                                        @else
+                                            <span id="inv-badge-{{ $sub->id }}" class="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">
+                                                Undangan Belum Dikirim
+                                            </span>
+                                        @endif
+
+                                        @if(in_array($sub->payment_status, ['free', 'paid'], true))
+                                            <div>
+                                                <button type="button"
+                                                        id="inv-btn-{{ $sub->id }}"
+                                                        data-reg-id="{{ $sub->id }}"
+                                                        data-reg-name="{{ $sub->user ? $sub->user->name : ($sub->guest_name ?? 'Peserta') }}"
+                                                        data-sent="{{ $sub->invitation_sent_at ? '1' : '0' }}"
+                                                        onclick="sendSingleInvitation({{ $sub->id }})"
+                                                        class="inv-manual-btn px-2.5 py-1 rounded-lg {{ $sub->invitation_sent_at ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-sky-600 hover:bg-sky-700 text-white' }} text-[10px] font-extrabold transition cursor-pointer">
+                                                    {{ $sub->invitation_sent_at ? 'Kirim Ulang Undangan' : 'Kirim Undangan' }}
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
 
                                     @if($sub->certificate_token)
                                         <div>
@@ -674,6 +734,170 @@
                     }
                 });
         }
+    }
+
+    let batchStopped = false;
+    let batchRunning = false;
+
+    function toggleBatchInvitationPanel() {
+        const panel = document.getElementById('batch-invitation-panel');
+        if (panel) panel.classList.toggle('hidden');
+    }
+
+    function sendInvitationRequest(regId) {
+        const templateUrl = @json(
+            request()->routeIs('eventadmin.*')
+                ? route('eventadmin.events.invitations.send_one', [$event->id, '__REG_ID__'])
+                : route('superadmin.events.invitations.send_one', [$event->id, '__REG_ID__'])
+        );
+        const url = templateUrl.replace('__REG_ID__', regId);
+        return fetch(url, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': @json(csrf_token()),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            credentials: 'same-origin',
+        }).then(function (res) {
+            return res.json();
+        });
+    }
+
+    function markRowInvitationSent(regId, timestampText) {
+        const badge = document.getElementById('inv-badge-' + regId);
+        const btn = document.getElementById('inv-btn-' + regId);
+        if (badge) {
+            badge.className = 'inline-block px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold';
+            badge.textContent = 'Undangan Terkirim (' + (timestampText || 'Baru saja') + ')';
+        }
+        if (btn) {
+            btn.dataset.sent = '1';
+            btn.className = 'inv-manual-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold transition cursor-pointer';
+            btn.textContent = 'Kirim Ulang Undangan';
+        }
+    }
+
+    function sendSingleInvitation(regId) {
+        const btn = document.getElementById('inv-btn-' + regId);
+        if (!btn) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+
+        sendInvitationRequest(regId)
+            .then(function (data) {
+                if (data && data.success) {
+                    markRowInvitationSent(regId, data.invitation_sent_at);
+                    if (window.notifySuccess) window.notifySuccess('Undangan email berhasil dikirim.');
+                } else {
+                    if (window.notifyError) window.notifyError((data && data.message) || 'Gagal mengirim undangan.');
+                    btn.textContent = origText;
+                }
+            })
+            .catch(function () {
+                if (window.notifyError) window.notifyError('Gagal menghubungi server saat mengirim undangan.');
+                btn.textContent = origText;
+            })
+            .finally(function () {
+                btn.disabled = false;
+            });
+    }
+
+    function waitWithCountdown(seconds, labelPrefix) {
+        return new Promise(function (resolve) {
+            let remaining = seconds;
+            const statusText = document.getElementById('batch-status-text');
+            if (statusText) statusText.textContent = labelPrefix + ' (' + remaining + ' detik lagi)...';
+
+            const timer = setInterval(function () {
+                if (batchStopped) {
+                    clearInterval(timer);
+                    resolve(false);
+                    return;
+                }
+                remaining--;
+                if (remaining <= 0) {
+                    clearInterval(timer);
+                    resolve(true);
+                    return;
+                }
+                if (statusText) statusText.textContent = labelPrefix + ' (' + remaining + ' detik lagi)...';
+            }, 1000);
+        });
+    }
+
+    async function startBatchInvitation() {
+        if (batchRunning) return;
+
+        const allButtons = Array.from(document.querySelectorAll('.inv-manual-btn'));
+        const unsentQueue = allButtons.filter(function (b) { return b.dataset.sent !== '1'; });
+        const sizeVal = document.getElementById('batch-size-select').value;
+        const queue = sizeVal === 'all' ? unsentQueue : unsentQueue.slice(0, parseInt(sizeVal, 10));
+
+        if (queue.length === 0) {
+            if (window.notifySuccess) window.notifySuccess('Semua peserta di daftar ini sudah dikirimi undangan!');
+            return;
+        }
+
+        batchRunning = true;
+        batchStopped = false;
+        document.getElementById('batch-progress-box').classList.remove('hidden');
+        document.getElementById('btn-start-batch').classList.add('hidden');
+        document.getElementById('btn-stop-batch').classList.remove('hidden');
+
+        const statusText = document.getElementById('batch-status-text');
+        const counterText = document.getElementById('batch-counter-text');
+        const progressBar = document.getElementById('batch-progress-bar');
+
+        let sentInBatch = 0;
+        for (let i = 0; i < queue.length; i++) {
+            if (batchStopped) break;
+
+            const btn = queue[i];
+            const regId = btn.dataset.regId;
+            const regName = btn.dataset.regName || 'Peserta';
+
+            // Jeda acak wajib 8-15 detik sebelum mengirim setiap akun
+            const randomDelay = Math.floor(Math.random() * (15 - 8 + 1)) + 8;
+            const okToContinue = await waitWithCountdown(randomDelay, 'Menunggu jeda acak aman sebelum mengirim ke ' + regName);
+            if (!okToContinue || batchStopped) break;
+
+            if (statusText) statusText.textContent = 'Mengirim undangan email ke ' + regName + '...';
+            try {
+                const res = await sendInvitationRequest(regId);
+                if (res && res.success) {
+                    markRowInvitationSent(regId, res.invitation_sent_at);
+                }
+            } catch (e) {}
+
+            sentInBatch++;
+            if (counterText) counterText.textContent = sentInBatch + ' / ' + queue.length;
+            if (progressBar) progressBar.style.width = Math.round((sentInBatch / queue.length) * 100) + '%';
+
+            // Setiap 10 akun terkirim, istirahat 30 detik sebelum lanjut batch berikutnya
+            if (sentInBatch % 10 === 0 && i < queue.length - 1 && !batchStopped) {
+                const resumed = await waitWithCountdown(30, 'Istirahat 30 detik setelah 10 akun terkirim');
+                if (!resumed || batchStopped) break;
+            }
+        }
+
+        batchRunning = false;
+        document.getElementById('btn-start-batch').classList.remove('hidden');
+        document.getElementById('btn-stop-batch').classList.add('hidden');
+        if (statusText) {
+            statusText.textContent = batchStopped
+                ? 'Pengiriman batch dihentikan (' + sentInBatch + ' terkirim).'
+                : 'Selesai! ' + sentInBatch + ' undangan berhasil dikirim.';
+        }
+        if (!batchStopped && window.notifySuccess) {
+            window.notifySuccess('Batch selesai! ' + sentInBatch + ' undangan email telah dikirim.');
+        }
+    }
+
+    function stopBatchInvitation() {
+        batchStopped = true;
     }
 </script>
 @endsection

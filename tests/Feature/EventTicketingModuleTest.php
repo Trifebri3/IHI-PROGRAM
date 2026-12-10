@@ -500,4 +500,43 @@ class EventTicketingModuleTest extends TestCase
         $this->assertNotNull($reg->wa_sent_at);
         $this->assertNotNull($reg->email_sent_at);
     }
+
+    public function test_manual_single_invitation_endpoint_marks_invitation_sent_at(): void
+    {
+        $this->ensureRoles();
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->assignRole('Super Admin');
+
+        $event = Event::create([
+            'title' => 'Seminar Batch Invitation',
+            'event_category' => 'seminar',
+            'event_mode' => 'online',
+            'location' => 'Zoom Meeting',
+            'online_meeting_link' => 'https://zoom.us/j/5555',
+            'event_date' => now()->addDays(2)->toDateString(),
+            'event_time' => '10:00',
+            'quota' => 50,
+            'status' => 'published',
+            'registration_type' => 'public',
+            'form_schema' => [],
+        ]);
+
+        $reg = EventRegistration::create([
+            'event_id' => $event->id,
+            'guest_name' => 'Tamu Batch',
+            'guest_email' => 'tamu.batch@example.com',
+            'ticket_number' => 'IHI-EVT-BATCH01',
+            'payment_status' => 'free',
+        ]);
+
+        $this->assertNull($reg->invitation_sent_at);
+
+        $this->actingAs($admin)
+            ->postJson(route('superadmin.events.invitations.send_one', [$event->id, $reg->id]))
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'registration_id' => $reg->id]);
+
+        $reg->refresh();
+        $this->assertNotNull($reg->invitation_sent_at);
+    }
 }

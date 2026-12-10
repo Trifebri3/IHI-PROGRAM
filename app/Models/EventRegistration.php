@@ -12,7 +12,7 @@ class EventRegistration extends Model
         'guest_name', 'guest_email', 'guest_phone', 'ticket_number',
         'ticket_tier', 'payment_status', 'total_amount', 'payment_reference',
         'payment_proof_path', 'payment_submitted_at', 'payment_rejection_note',
-        'paid_at', 'wa_sent_at', 'email_sent_at',
+        'paid_at', 'wa_sent_at', 'email_sent_at', 'invitation_sent_at',
         'attendance_form_values', 'is_eligible_for_certificate',
         'certificate_token', 'certificate_shared_at'
     ];
@@ -25,6 +25,7 @@ class EventRegistration extends Model
         'paid_at' => 'datetime',
         'wa_sent_at' => 'datetime',
         'email_sent_at' => 'datetime',
+        'invitation_sent_at' => 'datetime',
         'certificate_shared_at' => 'datetime',
         'is_eligible_for_certificate' => 'boolean',
         'total_amount' => 'integer',

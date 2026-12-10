@@ -203,6 +203,35 @@ class SuperEventController extends Controller
         return redirect()->back()->with('success', "Undangan email berhasil dikirim ke {$sent} peserta terdaftar!");
     }
 
+    public function sendInvitationOne(Request $request, $id, $registrationId)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $registration = EventRegistration::with(['event', 'user'])
+            ->where('event_id', $event->id)
+            ->findOrFail($registrationId);
+
+        $ok = EventTicketDeliveryService::sendOnlineInvitationEmail($registration);
+        $registration->refresh();
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => $ok,
+                'registration_id' => $registration->id,
+                'invitation_sent_at' => $registration->invitation_sent_at?->format('d M Y H:i'),
+                'message' => $ok
+                    ? 'Undangan email berhasil dikirim.'
+                    : 'Gagal mengirim undangan (email peserta kosong atau nonaktif).',
+            ], $ok ? 200 : 422);
+        }
+
+        return redirect()->back()->with(
+            $ok ? 'success' : 'error',
+            $ok ? 'Undangan email berhasil dikirim ke peserta.' : 'Gagal mengirim undangan email.'
+        );
+    }
+
     public function confirmPayment($id, $registrationId)
     {
         $event = Event::findOrFail($id);
