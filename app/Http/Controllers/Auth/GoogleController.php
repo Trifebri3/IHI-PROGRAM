@@ -197,6 +197,7 @@ class GoogleController extends Controller
             $request->session()->regenerate();
             $request->session()->put('_last_activity_at', now()->timestamp);
             $request->session()->put('_session_ua_hash', sha1((string) $request->userAgent()));
+            \App\Services\ForumSyncService::syncUser($user);
 
             $intendedUrl = (string) $request->session()->get('url.intended', '');
             if ($intendedUrl !== '' && \Illuminate\Support\Str::contains($intendedUrl, ['/notifications', '/session/', '/api/', '/livewire/'])) {

@@ -98,6 +98,7 @@ class RegisteredUserController extends Controller
         }
 
         Auth::login($user);
+        \App\Services\ForumSyncService::syncUser($user);
 
         return redirect(route('dashboard', absolute: false));
     }

@@ -35,6 +35,10 @@ class AuthenticatedSessionController extends Controller
             $request->session()->forget('url.intended');
         }
 
+        if ($user = Auth::user()) {
+            \App\Services\ForumSyncService::syncUser($user);
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
