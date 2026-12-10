@@ -55,6 +55,7 @@ class IntelligentAnalyticsApiController extends Controller
             'computed_at' => optional($snapshot->created_at)->toIso8601String(),
             'sources_summary' => $snapshot->sources_summary,
             'overview' => $snapshot->overview_metrics,
+            'activity_telemetry' => $snapshot->activity_telemetry,
             'decision_insights' => $snapshot->decision_insights,
         ]);
     }

@@ -8,6 +8,7 @@
     $sentiment = $snapshot->sentiment_analysis ?? [];
     $trends = $snapshot->trend_classification ?? [];
     $clusters = $snapshot->participation_clusters ?? [];
+    $telemetry = $snapshot->activity_telemetry ?? [];
     $insights = $snapshot->decision_insights ?? [];
     $sources = $snapshot->sources_summary ?? [];
 @endphp
@@ -74,6 +75,7 @@
     <!-- Navigation Tabs -->
     <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 w-fit">
         <button type="button" @click="activeTab = 'overview'" :class="activeTab === 'overview' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Ringkasan &amp; Tren</button>
+        <button type="button" @click="activeTab = 'activity'" :class="activeTab === 'activity' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Aktivitas, Klik &amp; Program</button>
         <button type="button" @click="activeTab = 'assistant'" :class="activeTab === 'assistant' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">AI Executive Assistant</button>
         <button type="button" @click="activeTab = 'sentiment'" :class="activeTab === 'sentiment' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">NLP Sentimen &amp; Topik</button>
         <button type="button" @click="activeTab = 'clusters'" :class="activeTab === 'clusters' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Klasterisasi &amp; Geografis</button>
@@ -509,6 +511,12 @@
                             <td class="py-3 pl-3">
                                 <div class="font-semibold text-slate-700">{{ $prof->province ?? '-' }}{{ $prof->city ? ', ' . $prof->city : '' }}</div>
                                 <div class="text-[11px] text-slate-400">{{ $meta['institution'] ?? '-' }}</div>
+                                <div class="text-[10px] font-semibold text-sky-700 mt-0.5">
+                                    Klik/View: {{ $meta['page_views_count'] ?? 0 }}
+                                    @if(!empty($meta['last_visited_page']))
+                                        &bull; {{ \Illuminate\Support\Str::limit($meta['last_visited_page'], 24) }}
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -522,6 +530,124 @@
             {{ $profiles->links() }}
         </div>
     </div>
+
+    <!-- TAB: AKTIVITAS USER, KLIK HALAMAN/FITUR & FUNNEL PROGRAM -->
+    <div x-show="activeTab === 'activity'" style="display:none;" class="space-y-6">
+        @php
+            $devs = $telemetry['device_breakdown'] ?? ['desktop' => 0, 'mobile' => 0, 'tablet' => 0];
+            $totalDevs = max(1, ($devs['desktop'] ?? 0) + ($devs['mobile'] ?? 0) + ($devs['tablet'] ?? 0));
+        @endphp
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Total Klik &amp; Page View</div>
+                <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($telemetry['total_events'] ?? 0) }}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1">Dari {{ number_format($telemetry['unique_active_users'] ?? 0) }} user login aktif</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Akses Mobile</div>
+                <div class="text-2xl font-black text-sky-700 mt-1">{{ round((($devs['mobile'] ?? 0) / $totalDevs) * 100, 1) }}%</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $devs['mobile'] ?? 0 }} mobile &bull; {{ $devs['desktop'] ?? 0 }} desktop</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Program Terpopuler</div>
+                @php $topProg = $telemetry['program_performance'][0] ?? null; @endphp
+                <div class="text-sm font-black text-slate-900 mt-1 truncate">{{ $topProg['program_name'] ?? '-' }}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1">{{ $topProg['views_clicks'] ?? 0 }} klik &bull; {{ $topProg['registrations_count'] ?? 0 }} pendaftar</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Fitur Paling Sering Dipakai</div>
+                @php $topFeat = $telemetry['top_features'][0] ?? null; @endphp
+                <div class="text-sm font-black text-slate-900 mt-1 truncate">{{ $topFeat['feature_key'] ?? '-' }}</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $topFeat['clicks'] ?? 0 }} kali diakses</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Program Paling Banyak Diklik vs Pendaftar</h2>
+                <p class="text-xs text-slate-500 mb-4">Perbandingan ketertarikan (klik/kunjungan) dan realisasi pendaftaran per program.</p>
+                <div class="h-64"><canvas id="programFunnelChart"></canvas></div>
+            </div>
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Jam Puncak Aktivitas User (00:00 - 23:00)</h2>
+                <p class="text-xs text-slate-500 mb-4">Acuan waktu terbaik untuk menyiarkan pengumuman atau membuka pendaftaran.</p>
+                <div class="h-64"><canvas id="hourlyHeatmapChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+            <h2 class="text-base font-black text-slate-900">Analisis Pendaftaran &amp; Konversi per Program</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
+                            <th class="py-2.5 pr-4">Nama Program</th>
+                            <th class="py-2.5 px-3">Klik / View</th>
+                            <th class="py-2.5 px-3">Total Pendaftar</th>
+                            <th class="py-2.5 px-3">Lolos (Passed)</th>
+                            <th class="py-2.5 px-3">Pending</th>
+                            <th class="py-2.5 px-3">Gagal</th>
+                            <th class="py-2.5 pl-3">Konversi Klik &rarr; Daftar</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($telemetry['program_performance'] ?? [] as $pp)
+                            <tr>
+                                <td class="py-2.5 pr-4 font-bold text-slate-800">{{ $pp['program_name'] }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-sky-700">{{ $pp['views_clicks'] }}</td>
+                                <td class="py-2.5 px-3 font-black text-slate-900">{{ $pp['registrations_count'] }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-emerald-700">{{ $pp['passed_count'] }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-amber-700">{{ $pp['pending_count'] }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-rose-600">{{ $pp['failed_count'] }}</td>
+                                <td class="py-2.5 pl-3 font-bold text-slate-700">{{ $pp['click_to_reg_rate_pct'] }}%</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="7" class="py-4 text-center text-slate-400">Belum ada data program.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-3">
+                <h2 class="text-base font-black text-slate-900">Halaman Paling Banyak Dikunjungi</h2>
+                <div class="divide-y divide-slate-100 text-xs">
+                    @forelse($telemetry['top_pages'] ?? [] as $pg)
+                        <div class="py-2.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-800 truncate">{{ $pg['path'] }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $pg['feature_key'] }}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <span class="font-black text-slate-900">{{ $pg['views'] }}</span>
+                                <span class="text-[11px] text-slate-400">views ({{ $pg['unique_users'] }} user)</span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-400 py-3">Belum ada log kunjungan halaman.</p>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-3">
+                <h2 class="text-base font-black text-slate-900">Fitur Paling Banyak Digunakan</h2>
+                <div class="divide-y divide-slate-100 text-xs">
+                    @forelse($telemetry['top_features'] ?? [] as $ft)
+                        <div class="py-2.5 flex items-center justify-between gap-2">
+                            <div class="font-bold text-slate-800">{{ $ft['feature_key'] }}</div>
+                            <div class="text-right shrink-0">
+                                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-[11px]">{{ $ft['clicks'] }} klik</span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-400 py-3">Belum ada log penggunaan fitur.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -531,6 +657,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const sentimentDist = @json($sentiment['distribution'] ?? []);
     const topics = @json($trends['topics'] ?? []);
     const clusters = @json($clusters['clusters'] ?? []);
+    const progPerf = @json(array_slice($telemetry['program_performance'] ?? [], 0, 8));
+    const hourly = @json($telemetry['hourly_heatmap'] ?? []);
 
     if (document.getElementById('monthlyTrendChart')) {
         new Chart(document.getElementById('monthlyTrendChart'), {
@@ -583,6 +711,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 }]
             },
             options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    if (document.getElementById('programFunnelChart')) {
+        new Chart(document.getElementById('programFunnelChart'), {
+            type: 'bar',
+            data: {
+                labels: progPerf.map(p => p.program_name.length > 22 ? p.program_name.slice(0, 22) + '...' : p.program_name),
+                datasets: [
+                    { label: 'Klik / View', data: progPerf.map(p => p.views_clicks), backgroundColor: '#0284c7', borderRadius: 6 },
+                    { label: 'Pendaftar', data: progPerf.map(p => p.registrations_count), backgroundColor: '#059669', borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    if (document.getElementById('hourlyHeatmapChart')) {
+        new Chart(document.getElementById('hourlyHeatmapChart'), {
+            type: 'bar',
+            data: {
+                labels: Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0') + ':00'),
+                datasets: [{ label: 'Aktivitas User', data: hourly, backgroundColor: '#10b981', borderRadius: 4 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
         });
     }
 });

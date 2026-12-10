@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         \App\Http\Middleware\CheckBlockedUser::class,
         \App\Http\Middleware\CheckMaintenanceMode::class,
         \App\Http\Middleware\ForcePasswordChange::class,
+        \App\Http\Middleware\TrackUserActivityTelemetry::class,
     ]);
 
     $middleware->alias([

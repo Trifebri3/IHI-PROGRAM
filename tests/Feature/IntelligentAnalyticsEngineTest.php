@@ -8,6 +8,7 @@ use App\Models\DiscussionComment;
 use App\Models\Program;
 use App\Models\Registration;
 use App\Models\User;
+use App\Models\UserActivityEvent;
 use App\Models\UserAnalyticsProfile;
 use App\Services\IntelligentAnalyticsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -88,6 +89,17 @@ class IntelligentAnalyticsEngineTest extends TestCase
             'content' => 'Setuju, kolaborasi pemuda sangat penting untuk aksi iklim.',
         ]);
 
+        UserActivityEvent::create([
+            'user_id' => $champion->id,
+            'event_type' => 'program_view',
+            'feature_key' => 'Lihat Statistik Program',
+            'route_name' => 'public.program.stats',
+            'path' => '/public/program/gli-2026/stats',
+            'program_id' => $program->id,
+            'device_type' => 'mobile',
+            'created_at' => now(),
+        ]);
+
         // Non-admin denied
         $this->actingAs($passive)
             ->get(route('superadmin.analytics.index'))
@@ -103,6 +115,9 @@ class IntelligentAnalyticsEngineTest extends TestCase
         $this->assertDatabaseCount('analytics_etl_snapshots', 1);
         $snapshot = AnalyticsEtlSnapshot::first();
         $this->assertSame('completed', $snapshot->status);
+        $this->assertSame(1, $snapshot->activity_telemetry['total_events'] ?? 0);
+        $this->assertSame(1, $snapshot->activity_telemetry['program_performance'][0]['views_clicks'] ?? 0);
+        $this->assertSame(1, $snapshot->activity_telemetry['program_performance'][0]['passed_count'] ?? 0);
 
         $championProfile = UserAnalyticsProfile::where('user_id', $champion->id)->first();
         $this->assertNotNull($championProfile);

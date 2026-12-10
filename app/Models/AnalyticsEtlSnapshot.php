@@ -16,6 +16,7 @@ class AnalyticsEtlSnapshot extends Model
         'sentiment_analysis',
         'trend_classification',
         'participation_clusters',
+        'activity_telemetry',
         'decision_insights',
     ];
 
@@ -25,6 +26,7 @@ class AnalyticsEtlSnapshot extends Model
         'sentiment_analysis' => 'array',
         'trend_classification' => 'array',
         'participation_clusters' => 'array',
+        'activity_telemetry' => 'array',
         'decision_insights' => 'array',
     ];
 }

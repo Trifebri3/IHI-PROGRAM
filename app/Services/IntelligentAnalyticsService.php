@@ -13,6 +13,7 @@ use App\Models\EventRegistration;
 use App\Models\Program;
 use App\Models\Registration;
 use App\Models\User;
+use App\Models\UserActivityEvent;
 use App\Models\UserAlumni;
 use App\Models\UserAnalyticsProfile;
 use Carbon\Carbon;
@@ -88,6 +89,7 @@ class IntelligentAnalyticsService
         $sentiment = $this->computeSentimentAnalysis($extracted['texts']);
         $trends = $this->computeTrendClassification($extracted['texts'], $extracted['registrations'], $extracted['forum_posts'], $extracted['event_registrations']);
         $clustering = $this->computeUserClustering($extracted);
+        $activityTelemetry = $this->computeActivityTelemetry($extracted);
         $overview = $this->computeOverviewMetrics($extracted, $clustering);
         $insights = $this->generateDecisionInsights($overview, $sentiment, $trends, $clustering, $extracted);
 
@@ -106,6 +108,7 @@ class IntelligentAnalyticsService
             'sentiment_analysis' => $sentiment,
             'trend_classification' => $trends,
             'participation_clusters' => $clustering['summary'],
+            'activity_telemetry' => $activityTelemetry,
             'decision_insights' => $insights,
         ]);
     }
@@ -153,6 +156,14 @@ class IntelligentAnalyticsService
 
         $auditLogs = Schema::hasTable('audit_logs')
             ? AuditLog::query()->select(['id', 'user_id', 'action', 'created_at'])->latest('created_at')->limit(500)->get()
+            : collect();
+
+        $activityEvents = Schema::hasTable('user_activity_events')
+            ? UserActivityEvent::query()
+                ->select(['id', 'user_id', 'session_id', 'event_type', 'feature_key', 'route_name', 'path', 'program_id', 'event_id', 'device_type', 'created_at'])
+                ->latest('created_at')
+                ->limit(10000)
+                ->get()
             : collect();
 
         // Extract Green Forum (Live API first, fallback to local discussions tables)
@@ -207,6 +218,7 @@ class IntelligentAnalyticsService
             'event_registrations' => $eventRegistrations,
             'user_alumni' => $userAlumni,
             'audit_logs' => $auditLogs,
+            'activity_events' => $activityEvents,
             'forum_posts' => collect($forumData['posts']),
             'forum_comments' => collect($forumData['comments']),
             'forum_reactions' => collect($forumData['reactions']),
@@ -222,6 +234,7 @@ class IntelligentAnalyticsService
                 'forum_comments' => count($forumData['comments']),
                 'forum_reactions' => count($forumData['reactions']),
                 'audit_logs' => $auditLogs->count(),
+                'activity_events' => $activityEvents->count(),
                 'nlp_corpus_size' => count($texts),
                 'forum_source' => $forumData['source'],
             ],
@@ -576,6 +589,7 @@ class IntelligentAnalyticsService
         $postsByUser = $extracted['forum_posts']->groupBy('user_id');
         $commentsByUser = $extracted['forum_comments']->groupBy('user_id');
         $reactionsByUser = $extracted['forum_reactions']->groupBy('user_id');
+        $activityByUser = $extracted['activity_events']->groupBy('user_id');
 
         $textsByUser = [];
         foreach ($extracted['texts'] as $t) {
@@ -730,6 +744,18 @@ class IntelligentAnalyticsService
                     'institution' => $verif?->institution ?? null,
                     'joined_programs' => $joinedPrograms,
                     'attended_events_count' => $attendedEventsCount,
+                    'page_views_count' => $activityByUser->get($user->id, collect())->count(),
+                    'top_features' => $activityByUser->get($user->id, collect())
+                        ->pluck('feature_key')
+                        ->filter()
+                        ->countBy()
+                        ->sortDesc()
+                        ->take(3)
+                        ->keys()
+                        ->values()
+                        ->all(),
+                    'last_visited_page' => optional($activityByUser->get($user->id, collect())->first())->path,
+                    'last_active_at' => optional(optional($activityByUser->get($user->id, collect())->first())->created_at)->toIso8601String(),
                     'registered_at' => optional($user->created_at)->toIso8601String(),
                 ],
                 'computed_at' => now(),
@@ -752,6 +778,89 @@ class IntelligentAnalyticsService
                 ],
                 'top_provinces' => array_slice($topProvinces, 0, 10),
             ],
+        ];
+    }
+
+    private function computeActivityTelemetry(array $extracted): array
+    {
+        $events = $extracted['activity_events'];
+        $programs = $extracted['programs'];
+        $regsByProgram = $extracted['registrations']->groupBy('program_id');
+        $clicksByProgram = $events->whereNotNull('program_id')->groupBy('program_id');
+
+        $programPerf = [];
+        foreach ($programs as $prog) {
+            $pRegs = $regsByProgram->get($prog->id, collect());
+            $pClicks = $clicksByProgram->get($prog->id, collect())->count();
+            $totalRegs = $pRegs->count();
+            $passed = $pRegs->filter(fn ($r) => in_array(Str::lower((string) $r->status), ['passed', 'accepted', 'diterima', 'lulus', 'graduated'], true))->count();
+            $pending = $pRegs->filter(fn ($r) => Str::lower((string) $r->status) === 'pending')->count();
+            $failed = $pRegs->filter(fn ($r) => in_array(Str::lower((string) $r->status), ['failed', 'rejected', 'ditolak'], true))->count();
+
+            $programPerf[] = [
+                'program_id' => $prog->id,
+                'program_name' => $prog->name,
+                'status' => $prog->status,
+                'views_clicks' => $pClicks,
+                'registrations_count' => $totalRegs,
+                'passed_count' => $passed,
+                'pending_count' => $pending,
+                'failed_count' => $failed,
+                'click_to_reg_rate_pct' => $pClicks > 0 ? round(min(100, ($totalRegs / $pClicks) * 100), 1) : 0.0,
+                'acceptance_rate_pct' => $totalRegs > 0 ? round(($passed / $totalRegs) * 100, 1) : 0.0,
+            ];
+        }
+        usort($programPerf, fn ($a, $b) => ($b['views_clicks'] + $b['registrations_count']) <=> ($a['views_clicks'] + $a['registrations_count']));
+
+        // Top Pages
+        $topPages = $events->groupBy('path')->map(function ($group, $path) {
+            $first = $group->first();
+            return [
+                'path' => $path,
+                'route_name' => $first->route_name ?? '-',
+                'feature_key' => $first->feature_key ?? $path,
+                'views' => $group->count(),
+                'unique_users' => $group->pluck('user_id')->filter()->unique()->count(),
+            ];
+        })->sortByDesc('views')->take(10)->values()->all();
+
+        // Top Features
+        $topFeatures = $events->whereNotNull('feature_key')
+            ->groupBy('feature_key')
+            ->map(fn ($group, $key) => [
+                'feature_key' => $key,
+                'clicks' => $group->count(),
+                'unique_users' => $group->pluck('user_id')->filter()->unique()->count(),
+            ])
+            ->sortByDesc('clicks')
+            ->take(10)
+            ->values()
+            ->all();
+
+        // Device breakdown
+        $devices = [
+            'desktop' => $events->where('device_type', 'desktop')->count(),
+            'mobile' => $events->where('device_type', 'mobile')->count(),
+            'tablet' => $events->where('device_type', 'tablet')->count(),
+        ];
+
+        // Hourly heatmap (00..23)
+        $hourly = array_fill(0, 24, 0);
+        foreach ($events as $ev) {
+            if ($ev->created_at) {
+                $h = (int) $ev->created_at->format('G');
+                $hourly[$h]++;
+            }
+        }
+
+        return [
+            'total_events' => $events->count(),
+            'unique_active_users' => $events->pluck('user_id')->filter()->unique()->count(),
+            'program_performance' => $programPerf,
+            'top_pages' => $topPages,
+            'top_features' => $topFeatures,
+            'device_breakdown' => $devices,
+            'hourly_heatmap' => $hourly,
         ];
     }
 
