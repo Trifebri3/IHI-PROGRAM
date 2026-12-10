@@ -53,7 +53,13 @@
 
                 <div class="relative w-full bg-slate-100" style="aspect-ratio: 3 / 1;">
                     @if($program->banner_path)
-                        <img src="{{ asset('storage/' . $program->banner_path) }}" alt="Banner {{ $program->name }}" class="w-full h-full object-cover object-center">
+                        <x-responsive-banner
+                            :path="$program->banner_path"
+                            :alt="'Banner ' . $program->name"
+                            :width="1200"
+                            :height="400"
+                            sizes="(max-width: 768px) 100vw, 600px"
+                            imgClass="w-full h-full object-cover object-center" />
                     @else
                         <div class="w-full h-full" style="background: linear-gradient(135deg, {{ $cardShades['800'] }}, {{ $cardShades['950'] }});"></div>
                     @endif

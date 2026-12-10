@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\PublicHighlight;
 use App\Models\AuditLog;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,7 +37,7 @@ class PublicHighlightController extends Controller
         unset($data['banner']);
 
         if ($request->hasFile('banner')) {
-            $data['banner_path'] = $request->file('banner')->store('public_highlights', 'public');
+            $data['banner_path'] = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'public_highlights');
         }
 
         $data['is_active'] = true;
@@ -76,10 +77,8 @@ class PublicHighlightController extends Controller
         unset($data['banner']);
 
         if ($request->hasFile('banner')) {
-            if ($highlight->banner_path) {
-                Storage::disk('public')->delete($highlight->banner_path);
-            }
-            $data['banner_path'] = $request->file('banner')->store('public_highlights', 'public');
+            ImageOptimizationService::deleteWithVariants($highlight->banner_path);
+            $data['banner_path'] = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'public_highlights');
         }
 
         $highlight->update($data);

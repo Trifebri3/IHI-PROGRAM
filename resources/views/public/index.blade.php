@@ -121,9 +121,15 @@
             <div class="bg-white rounded-2xl border-2 border-slate-100 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group overflow-hidden relative"
                  style="--card-color: {{ $progShades['600'] }}; --card-dark: {{ $progShades['700'] }}; --card-soft: {{ $progShades['50'] }}; border-top: 4px solid {{ $progShades['600'] }};">
                 
-                <div class="relative h-48 w-full bg-slate-100 overflow-hidden shrink-0">
+                <div class="relative w-full bg-slate-100 overflow-hidden shrink-0" style="aspect-ratio: 3 / 1;">
                     @if($prog->banner_path)
-                        <img src="{{ asset('storage/' . $prog->banner_path) }}" alt="Banner {{ $prog->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        <x-responsive-banner
+                            :path="$prog->banner_path"
+                            :alt="'Banner ' . $prog->name"
+                            :width="1200"
+                            :height="400"
+                            sizes="(max-width: 768px) 100vw, 420px"
+                            imgClass="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     @else
                         <div class="w-full h-full flex items-center justify-center p-4"
                              style="background: linear-gradient(135deg, {{ $progShades['800'] }}, {{ $progShades['950'] }});">

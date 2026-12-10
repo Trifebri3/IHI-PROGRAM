@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\Request;
 
 class SuperEventController extends Controller
@@ -30,7 +31,7 @@ class SuperEventController extends Controller
 
         $bannerPath = null;
         if ($request->hasFile('banner')) {
-            $bannerPath = $request->file('banner')->store('event_banners', 'public');
+            $bannerPath = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'event_banners');
         }
 
         Event::create([

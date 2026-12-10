@@ -2,6 +2,10 @@
 
 @section('title', 'Selamat Datang di Portal Resmi PROGRAM INSTITUT HIJAU INDONESIA')
 
+@push('head')
+    <link rel="preload" as="image" href="{{ asset('images/banner1.webp') }}" imagesrcset="{{ asset('images/banner1-mobile.webp') }} 768w, {{ asset('images/banner1.webp') }} 1269w" imagesizes="(max-width: 768px) 100vw, 520px" fetchpriority="high">
+@endpush
+
 @section('content')
 
     <div class="bg-emerald-50/60 border-b border-emerald-100 py-3 px-4 text-center">
@@ -75,8 +79,16 @@
                 </div>
 
                 <div class="lg:col-span-5 flex justify-center lg:justify-end">
-                    <div class="w-full max-w-md lg:max-w-full rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-shadow">
-                        <img src="{{ asset('images/banner1.png') }}" alt="Banner Institut Hijau Indonesia" class="w-full h-auto object-cover max-h-[350px] lg:max-h-[400px]">
+                    <div class="w-full max-w-md lg:max-w-full rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-shadow bg-slate-100" style="aspect-ratio: 1269 / 1240; max-height: 400px;">
+                        <x-responsive-banner
+                            :src="asset('images/banner1.webp')"
+                            :mobileSrc="asset('images/banner1-mobile.webp')"
+                            alt="Banner Institut Hijau Indonesia"
+                            :width="1269"
+                            :height="1240"
+                            sizes="(max-width: 768px) 100vw, 520px"
+                            :priority="true"
+                            imgClass="w-full h-full object-cover" />
                     </div>
                 </div>
 
@@ -134,8 +146,14 @@
                             <div class="space-y-4">
                                 <!-- Banner Image -->
                                 @if($firstEvent->banner_path)
-                                    <div class="w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative">
-                                        <img src="{{ asset('storage/'.$firstEvent->banner_path) }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102">
+                                    <div class="w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative" style="aspect-ratio: 16 / 9;">
+                                        <x-responsive-banner
+                                            :path="$firstEvent->banner_path"
+                                            :alt="$firstEvent->title"
+                                            :width="1200"
+                                            :height="675"
+                                            sizes="(max-width: 768px) 100vw, 600px"
+                                            imgClass="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102" />
                                     </div>
                                 @else
                                     <div class="w-full h-56 sm:h-64 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex flex-col items-center justify-center text-emerald-600">
@@ -179,8 +197,14 @@
                                 <div class="space-y-4">
                                     <!-- Banner Image -->
                                     @if($firstEvent->banner_path)
-                                        <div class="w-full h-48 sm:h-56 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative">
-                                            <img src="{{ asset('storage/'.$firstEvent->banner_path) }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102">
+                                        <div class="w-full h-48 sm:h-56 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative" style="aspect-ratio: 16 / 9;">
+                                            <x-responsive-banner
+                                                :path="$firstEvent->banner_path"
+                                                :alt="$firstEvent->title"
+                                                :width="1200"
+                                                :height="675"
+                                                sizes="(max-width: 768px) 100vw, 480px"
+                                                imgClass="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102" />
                                         </div>
                                     @else
                                         <div class="w-full h-48 sm:h-56 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex flex-col items-center justify-center text-emerald-600">
@@ -311,8 +335,14 @@
                                         <span>{{ $hl->title }}</span>
                                     </div>
                                     @if($hl->banner_path)
-                                        <div class="w-full h-44 sm:h-48 rounded-2xl overflow-hidden bg-slate-50 border relative">
-                                            <img src="{{ asset('storage/'.$hl->banner_path) }}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103">
+                                        <div class="w-full h-44 sm:h-48 rounded-2xl overflow-hidden bg-slate-50 border relative" style="aspect-ratio: 16 / 9;">
+                                            <x-responsive-banner
+                                                :path="$hl->banner_path"
+                                                :alt="$hl->title"
+                                                :width="1200"
+                                                :height="675"
+                                                sizes="(max-width: 768px) 100vw, 520px"
+                                                imgClass="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103" />
                                             <div class="absolute inset-0 bg-gradient-to-t from-slate-900/10 via-transparent to-transparent"></div>
                                         </div>
                                     @endif
@@ -364,9 +394,13 @@
                         <!-- Full-Width 3:1 Hero Banner (1200 x 400 px — Utuh Tanpa Terpotong) -->
                         @if($pinnedProgram->banner_path)
                             <div class="relative w-full overflow-hidden bg-slate-100 border-b border-slate-100" style="aspect-ratio: 3 / 1;">
-                                <img src="{{ asset('storage/'.$pinnedProgram->banner_path) }}"
-                                     alt="Banner {{ $pinnedProgram->name }}"
-                                     class="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]">
+                                <x-responsive-banner
+                                    :path="$pinnedProgram->banner_path"
+                                    :alt="'Banner ' . $pinnedProgram->name"
+                                    :width="1200"
+                                    :height="400"
+                                    sizes="(max-width: 768px) 100vw, 1200px"
+                                    imgClass="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]" />
                                 <div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-slate-950/10 pointer-events-none"></div>
 
                                 <!-- Floating Status Badges -->
@@ -507,7 +541,13 @@
                                     <!-- Banner Image (Exact 3:1 Ratio) -->
                                     @if($prog->banner_path)
                                         <div class="w-full rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative" style="aspect-ratio: 3 / 1;">
-                                            <img src="{{ asset('storage/'.$prog->banner_path) }}" alt="Banner {{ $prog->name }}" class="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]">
+                                            <x-responsive-banner
+                                                :path="$prog->banner_path"
+                                                :alt="'Banner ' . $prog->name"
+                                                :width="1200"
+                                                :height="400"
+                                                sizes="(max-width: 768px) 100vw, 360px"
+                                                imgClass="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]" />
                                         </div>
                                     @endif
                                     <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed text-left">{{ $prog->description ?? 'Tidak ada ringkasan deskripsi program.' }}</p>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Program;
 use App\Models\User;
+use App\Services\ImageOptimizationService;
 use App\Support\ProgramTheme;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -29,8 +30,8 @@ class AdminProgramController extends Controller
         DB::transaction(function () use ($request, $validated) {
             $data = $validated;
             $data['theme_color'] = ProgramTheme::sanitize($request->input('theme_color'));
-            if ($request->hasFile('logo')) $data['logo_path'] = $request->file('logo')->store('programs/logos', 'public');
-            if ($request->hasFile('banner')) $data['banner_path'] = $request->file('banner')->store('programs/banners', 'public');
+            if ($request->hasFile('logo')) $data['logo_path'] = ImageOptimizationService::storeOptimizedLogo($request->file('logo'), 'programs/logos');
+            if ($request->hasFile('banner')) $data['banner_path'] = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'programs/banners', 1200);
 
             // Handle Pinned Program (Only 1 allowed)
             $data['is_pinned'] = $request->input('is_pinned', '0') === '1';
@@ -80,13 +81,13 @@ class AdminProgramController extends Controller
 
         // Handle File Update
         if ($request->hasFile('logo')) {
-            if ($program->logo_path) Storage::disk('public')->delete($program->logo_path);
-            $data['logo_path'] = $request->file('logo')->store('programs/logos', 'public');
+            ImageOptimizationService::deleteWithVariants($program->logo_path);
+            $data['logo_path'] = ImageOptimizationService::storeOptimizedLogo($request->file('logo'), 'programs/logos');
         }
 
         if ($request->hasFile('banner')) {
-            if ($program->banner_path) Storage::disk('public')->delete($program->banner_path);
-            $data['banner_path'] = $request->file('banner')->store('programs/banners', 'public');
+            ImageOptimizationService::deleteWithVariants($program->banner_path);
+            $data['banner_path'] = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'programs/banners', 1200);
         }
 
         // Handle Pinned Program (Only 1 allowed)
@@ -105,8 +106,8 @@ class AdminProgramController extends Controller
     public function destroy($id)
     {
         $program = Program::findOrFail($id);
-        if ($program->banner_path) Storage::disk('public')->delete($program->banner_path);
-        if ($program->logo_path) Storage::disk('public')->delete($program->logo_path);
+        ImageOptimizationService::deleteWithVariants($program->banner_path);
+        ImageOptimizationService::deleteWithVariants($program->logo_path);
         $program->delete();
 
         return redirect()->back()->with('success', 'Program berhasil dihapus.');

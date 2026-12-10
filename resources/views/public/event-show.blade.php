@@ -42,8 +42,15 @@
             
             <!-- Event Banner -->
             @if($event->banner_path)
-                <div class="w-full h-64 sm:h-80 rounded-3xl overflow-hidden bg-slate-50 border border-slate-100 relative shadow-3xs">
-                    <img src="{{ asset('storage/'.$event->banner_path) }}" class="w-full h-full object-cover">
+                <div class="w-full h-64 sm:h-80 rounded-3xl overflow-hidden bg-slate-50 border border-slate-100 relative shadow-3xs" style="aspect-ratio: 16 / 9;">
+                    <x-responsive-banner
+                        :path="$event->banner_path"
+                        :alt="$event->title"
+                        :width="1200"
+                        :height="675"
+                        sizes="(max-width: 768px) 100vw, 896px"
+                        :priority="true"
+                        imgClass="w-full h-full object-cover" />
                 </div>
             @endif
 

@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     @include('components.pwa-meta')
+    @stack('head')
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased font-sans min-h-screen flex flex-col pt-16">
 
@@ -18,7 +19,7 @@
 
                 <div class="flex items-center gap-8">
                     <a href="/" class="flex items-center focus:outline-none shrink-0">
-                        <img src="{{ asset('images/logo.webp') }}" alt="Logo Institut Hijau Indonesia" class="h-11 w-auto object-contain">
+                        <img src="{{ asset('images/logo.webp') }}" alt="Logo Institut Hijau Indonesia" width="160" height="90" decoding="async" class="h-11 w-auto object-contain">
                     </a>
 
                     <div class="hidden md:flex items-center gap-6">

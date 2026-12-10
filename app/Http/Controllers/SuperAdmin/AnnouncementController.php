@@ -3,6 +3,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,7 +22,7 @@ class AnnouncementController extends Controller
         ]);
 
         if ($request->hasFile('banner')) {
-            $data['banner_path'] = $request->file('banner')->store('announcements', 'public');
+            $data['banner_path'] = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'announcements');
         }
 
         Announcement::create($data);
@@ -36,9 +37,7 @@ class AnnouncementController extends Controller
 
     public function destroy($id) {
         $announcement = Announcement::findOrFail($id);
-        if ($announcement->banner_path) {
-            Storage::disk('public')->delete($announcement->banner_path);
-        }
+        ImageOptimizationService::deleteWithVariants($announcement->banner_path);
         $announcement->delete();
         return back()->with('success', 'Banner berhasil dihapus!');
     }
