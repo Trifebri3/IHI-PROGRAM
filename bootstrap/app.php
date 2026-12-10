@@ -31,6 +31,33 @@ return Application::configure(basePath: dirname(__DIR__))
     ]);
 })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Penanganan sesi kedaluwarsa (419 CSRF / Session Expired) & 401 tanpa error mentah
+        $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) {
+            \Illuminate\Support\Facades\Log::warning('Session/CSRF Token Expired (419)', [
+                'uri' => $request->getRequestUri(),
+                'user_id' => auth()->id(),
+                'ip' => $request->ip(),
+            ]);
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 419,
+                    'message' => 'Sesi halaman telah kedaluwarsa. Silakan muat ulang atau login kembali.',
+                    'redirect' => route('login'),
+                ], 419);
+            }
+
+            if (!auth()->check()) {
+                return redirect()->route('login')
+                    ->with('warning', 'Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali.');
+            }
+
+            return redirect()->back()
+                ->withInput($request->except('password', 'password_confirmation'))
+                ->with('warning', 'Sesi formulir sempat kedaluwarsa dan telah diperbarui otomatis. Silakan kirim ulang.');
+        });
+
         $exceptions->report(function (Throwable $e) {
             try {
                 // Log exception to system_errors.json

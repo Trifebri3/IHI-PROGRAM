@@ -36,5 +36,6 @@
     </div>
 
     @livewireScripts
+    <x-session-keepalive :protected="true" />
 </body>
 </html>

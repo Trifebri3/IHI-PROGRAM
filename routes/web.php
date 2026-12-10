@@ -674,6 +674,37 @@ Route::get('/clear-route-darurat', function () {
 
     
     
+Route::get('/session/keep-alive', function (\Illuminate\Http\Request $request) {
+    if ($request->hasSession()) {
+        $request->session()->put('_last_keepalive_at', now()->timestamp);
+    }
+
+    return response()->json([
+        'status' => 'ok',
+        'authenticated' => auth()->check(),
+        'csrf_token' => csrf_token(),
+        'expires_in' => ((int) config('session.lifetime', 120)) * 60,
+    ])->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+})->name('session.keep_alive');
+
 require __DIR__.'/auth.php';
+
+Route::fallback(function (\Illuminate\Http\Request $request) {
+    \Illuminate\Support\Facades\Log::warning('404 Not Found', [
+        'uri' => $request->getRequestUri(),
+        'method' => $request->method(),
+        'user_id' => auth()->id(),
+    ]);
+
+    if ($request->expectsJson() || $request->is('api/*')) {
+        return response()->json([
+            'status' => 'error',
+            'code' => 404,
+            'message' => 'Endpoint atau halaman yang diminta tidak ditemukan.',
+        ], 404);
+    }
+
+    return response()->view('errors.404', [], 404);
+});
 
 require __DIR__.'/piagam.php';

@@ -266,5 +266,6 @@
         </div>
     </footer>
 
+    <x-session-keepalive :protected="false" />
 </body>
 </html>

@@ -30,6 +30,18 @@
         </div>
     @endif
 
+    <!-- Banner Selamat Datang Peserta -->
+    <div class="mb-10 bg-gradient-to-br from-emerald-800 via-emerald-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-lg flex flex-col sm:flex-row items-center justify-between gap-6 overflow-hidden relative">
+        <div class="space-y-2 text-center sm:text-left">
+            <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-emerald-200 text-[10px] font-black uppercase tracking-widest">Portal Peserta Aktif</span>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Selamat Datang, {{ auth()->user()->name }}!</h1>
+            <p class="text-xs sm:text-sm text-emerald-100/80 max-w-xl">Pantau status pendaftaran program, agenda event, serta sertifikat resmi Anda dari satu tempat.</p>
+        </div>
+        <div class="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center">
+            <img src="{{ asset('images/icons/welcome.webp') }}" alt="Selamat Datang" width="96" height="96" decoding="async" class="w-full h-full object-contain">
+        </div>
+    </div>
+
     <div class="mb-16">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-8 border-b border-slate-100 pb-4">
             <div>
