@@ -266,6 +266,7 @@
         </div>
     </footer>
 
+    <x-system-notifications />
     <x-session-keepalive :protected="false" />
 </body>
 </html>

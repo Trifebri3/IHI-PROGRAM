@@ -79,4 +79,20 @@ class SessionAndErrorHandlingTest extends TestCase
             $this->assertStringContainsString("Status {$code}", $html);
         }
     }
+
+    public function test_animated_system_notifications_component_renders_with_flash_and_validation_errors(): void
+    {
+        $bag = new \Illuminate\Support\ViewErrorBag();
+        $bag->put('default', new \Illuminate\Support\MessageBag(['file' => 'Ukuran file melebihi batas maksimal.']));
+
+        session()->flash('success', 'Form pendaftaran berhasil disimpan.');
+
+        $html = view('components.system-notifications', ['errors' => $bag])->render();
+
+        $this->assertStringContainsString('ihiToastIn', $html);
+        $this->assertStringContainsString('ihiToastShake', $html);
+        $this->assertStringContainsString('window.ihiNotify', $html);
+        $this->assertStringContainsString('Form pendaftaran berhasil disimpan.', $html);
+        $this->assertStringContainsString('Ukuran file melebihi batas maksimal.', $html);
+    }
 }
