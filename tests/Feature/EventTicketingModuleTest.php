@@ -359,4 +359,32 @@ class EventTicketingModuleTest extends TestCase
         $this->assertEquals('Mahasiswa', $reg->form_values[0]['value']);
         $this->assertEquals('Ingin belajar aksi iklim bersama IHI.', $reg->form_values[1]['value']);
     }
+
+    public function test_events_catalog_route_is_not_shadowed_by_public_event_show(): void
+    {
+        $this->ensureRoles();
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('Peserta');
+
+        Event::create([
+            'title' => 'Event Katalog Peserta',
+            'location' => 'Aula IHI',
+            'event_date' => now()->addDays(2)->toDateString(),
+            'event_time' => '09:00',
+            'quota' => 50,
+            'status' => 'published',
+            'registration_type' => 'public',
+            'form_schema' => [],
+        ]);
+
+        $this->actingAs($user)
+            ->withoutVite()
+            ->withoutMiddleware([
+                \App\Http\Middleware\EnsureProfileCompleted::class,
+                \App\Http\Middleware\CheckProfileCompletion::class,
+            ])
+            ->get('/events/catalog')
+            ->assertStatus(200)
+            ->assertSee('Event Katalog Peserta');
+    }
 }

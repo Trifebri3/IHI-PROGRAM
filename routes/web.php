@@ -93,8 +93,8 @@ Route::get('/events/checkout/{ticket_number}', [\App\Http\Controllers\Public\Pub
 Route::post('/events/checkout/{ticket_number}/confirm', [\App\Http\Controllers\Public\PublicEventController::class, 'confirmCheckout'])->name('public.events.checkout.confirm');
 Route::get('/events/certificate/{token}', [\App\Http\Controllers\Public\PublicEventController::class, 'showCertificate'])->name('public.events.certificate');
 Route::post('/events/autofill-account', [\App\Http\Controllers\Public\PublicEventController::class, 'autofillAccount'])->name('public.events.autofill_account');
-Route::get('/events/{id}', [\App\Http\Controllers\Public\PublicEventController::class, 'show'])->name('public.events.show');
-Route::get('/events/{id}/form-ihi', [\App\Http\Controllers\Public\PublicEventController::class, 'showFormIhi'])->name('public.events.form_ihi');
+Route::get('/events/{id}', [\App\Http\Controllers\Public\PublicEventController::class, 'show'])->name('public.events.show')->where('id', '^(?!catalog$)[A-Za-z0-9\-]+$');
+Route::get('/events/{id}/form-ihi', [\App\Http\Controllers\Public\PublicEventController::class, 'showFormIhi'])->name('public.events.form_ihi')->where('id', '^(?!catalog$)[A-Za-z0-9\-]+$');
 Route::post('/events/{id}/register', [\App\Http\Controllers\Public\PublicEventController::class, 'register'])->name('public.events.register')->whereNumber('id');
 Route::post('/events/{id}/register-fast', [\App\Http\Controllers\Public\PublicEventController::class, 'registerFast'])->name('public.events.register_fast')->whereNumber('id');
 Route::get('/events/{id}/attendance', [\App\Http\Controllers\Public\PublicEventController::class, 'showAttendance'])->name('public.events.attendance')->whereNumber('id');
