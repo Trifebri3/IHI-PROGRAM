@@ -36,6 +36,9 @@ Route::post('/sso/validate', [SSOController::class, 'validateToken'])->middlewar
 Route::post('/sso/generate-token', [SSOController::class, 'generateToken'])
      ->middleware('auth:sanctum');
 
+Route::post('/sso/refresh-token', [SSOController::class, 'refreshToken'])
+     ->middleware('auth:sanctum');
+
 
 Route::post('/login', function (Request $request) {
     // Validasi API Key dulu sebelum cek password

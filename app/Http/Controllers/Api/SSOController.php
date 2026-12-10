@@ -19,7 +19,7 @@ class SSOController extends Controller
 
         $user->update([
             'sso_token' => $token,
-            'sso_token_expires_at' => now()->addMinutes(2),
+            'sso_token_expires_at' => now()->addMinutes(5),
         ]);
 
         return $token;
@@ -190,6 +190,30 @@ class SSOController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Login SSO berhasil',
+            'data' => $payload,
+        ], 200);
+    }
+
+    /**
+     * POST /api/sso/refresh-token (Sanctum)
+     * Refresh token API LMS secara berkala selama pengguna masih aktif agar tidak kedaluwarsa mendadak.
+     */
+    public function refreshToken(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || $user->is_blocked) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Sesi pengguna tidak valid atau diblokir.',
+            ], 401);
+        }
+
+        $request->user()->currentAccessToken()?->delete();
+        $payload = AuthController::buildLmsAuthPayload($user);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Token API berhasil diperbarui.',
             'data' => $payload,
         ], 200);
     }
