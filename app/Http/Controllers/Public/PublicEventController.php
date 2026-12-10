@@ -502,25 +502,21 @@ class PublicEventController extends Controller
         $registration = null;
         $ticket = trim((string) $request->input('ticket_number', ''));
 
-        if ($event->attendance_require_ticket || $ticket !== '') {
-            if ($event->attendance_require_ticket && $ticket === '') {
-                return redirect()->back()->with('error', 'Harap masukkan nomor tiket pendaftaran Anda.')->withInput();
+        if ($ticket !== '') {
+            $registration = EventRegistration::where('event_id', $id)
+                ->where('ticket_number', $ticket)
+                ->first();
+            if (!$registration && !$isRedeemMode && $event->attendance_require_ticket) {
+                return redirect()->back()->with('error', 'Nomor tiket tidak terdaftar untuk event ini.')->withInput();
             }
-
-            if ($ticket !== '') {
-                $registration = EventRegistration::where('event_id', $id)
-                    ->where('ticket_number', $ticket)
-                    ->first();
-                if (!$registration && $event->attendance_require_ticket) {
-                    return redirect()->back()->with('error', 'Nomor tiket tidak terdaftar untuk event ini.')->withInput();
-                }
-            }
+        } elseif (!$isRedeemMode && $event->attendance_require_ticket) {
+            return redirect()->back()->with('error', 'Harap masukkan nomor tiket pendaftaran Anda.')->withInput();
         }
 
         if (!$registration && !auth()->check()) {
             $rules['guest_name'] = 'required|string|max:255';
             $rules['guest_email'] = 'required|email|max:255';
-            $rules['guest_phone'] = 'required|string|max:20';
+            $rules['guest_phone'] = $isRedeemMode ? 'nullable|string|max:20' : 'required|string|max:20';
         }
 
         $redeemMode = $event->certificate_redeem_mode ?: 'both';

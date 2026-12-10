@@ -94,8 +94,8 @@
                     </a>
                 </div>
             @else
-                <!-- STEP 1: TICKET VERIFICATION FORM -->
-                @if($event->attendance_require_ticket)
+                <!-- STEP 1: TICKET VERIFICATION FORM (Hanya untuk mode absen sebelum selesai yang mewajibkan tiket) -->
+                @if(!$isRedeemOpen && $event->attendance_require_ticket)
                     <div id="step-verification" class="space-y-4 {{ session('claimed') ? 'hidden' : '' }}">
                         <p class="text-xs text-slate-500 leading-relaxed font-medium">Masukkan Nomor Tiket pendaftaran Anda untuk memvalidasi identitas sebelum melanjutkan:</p>
 
@@ -117,14 +117,14 @@
                     </div>
                 @endif
 
-                <!-- STEP 2: FILL REDEEM / ATTENDANCE FORM -->
-                <div id="step-form" class="{{ ($event->attendance_require_ticket && !old('ticket_number')) || session('claimed') ? 'hidden' : '' }} space-y-4">
+                <!-- STEP 2: FILL REDEEM / ATTENDANCE FORM (Langsung tampil tanpa input kode tiket saat redeem) -->
+                <div id="step-form" class="{{ ((!$isRedeemOpen && $event->attendance_require_ticket && !old('ticket_number')) || session('claimed')) ? 'hidden' : '' }} space-y-4">
                     <form action="{{ route('public.events.attendance.submit', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                         @csrf
                         <input type="hidden" name="ticket_number" id="form_ticket_number" value="{{ old('ticket_number') }}">
                         <input type="hidden" name="redeem_choice" id="redeem_choice_input" value="{{ old('redeem_choice', $redeemMode === 'either' ? 'token' : $redeemMode) }}">
 
-                        @if($event->attendance_require_ticket)
+                        @if(!$isRedeemOpen && $event->attendance_require_ticket)
                             <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-xs text-slate-700 space-y-1">
                                 <span class="block text-[9px] font-black uppercase text-slate-400">Peserta Terdaftar</span>
                                 <div class="font-extrabold text-slate-800 text-sm" id="form_attendee_name">{{ old('ticket_number') }}</div>
@@ -133,15 +133,15 @@
                         @else
                             @auth
                                 <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-xs text-slate-700 space-y-1">
-                                    <span class="block text-[9px] font-black uppercase text-slate-400">Akun Teridentifikasi</span>
+                                    <span class="block text-[9px] font-black uppercase text-slate-400">Akun Teridentifikasi Otomatis</span>
                                     <div class="font-extrabold text-slate-800 text-sm">{{ auth()->user()->name }}</div>
                                     <div class="text-slate-500 text-[10px]">{{ auth()->user()->email }}</div>
                                 </div>
                             @else
                                 <div class="space-y-3 p-3.5 bg-slate-50 border border-slate-100 rounded-2xl">
-                                    <span class="block text-[9px] font-black uppercase text-slate-500 tracking-wider">Identitas Peserta</span>
+                                    <span class="block text-[9px] font-black uppercase text-slate-500 tracking-wider">Data Penerima Sertifikat</span>
                                     <div>
-                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nama Lengkap <span class="text-rose-500">*</span></label>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Nama Lengkap (untuk di Sertifikat) <span class="text-rose-500">*</span></label>
                                         <input type="text" name="guest_name" value="{{ old('guest_name') }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none bg-white" placeholder="Nama lengkap Anda..." required>
                                     </div>
                                     <div>
@@ -149,8 +149,8 @@
                                         <input type="email" name="guest_email" value="{{ old('guest_email') }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none bg-white" placeholder="alamat@email.com" required>
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">No. HP / WhatsApp <span class="text-rose-500">*</span></label>
-                                        <input type="tel" name="guest_phone" value="{{ old('guest_phone') }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none bg-white" placeholder="Cth: 08123456789" required>
+                                        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">No. WhatsApp {{ $isRedeemOpen ? '(Opsional - untuk kirim piagam)' : '*' }}</label>
+                                        <input type="tel" name="guest_phone" value="{{ old('guest_phone') }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none bg-white" placeholder="Cth: 08123456789" {{ $isRedeemOpen ? '' : 'required' }}>
                                     </div>
                                 </div>
                             @endauth

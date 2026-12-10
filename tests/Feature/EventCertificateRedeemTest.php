@@ -206,4 +206,35 @@ class EventCertificateRedeemTest extends TestCase
         $regEither->refresh();
         $this->assertNotNull($regEither->certificate_token);
     }
+
+    public function test_guest_can_redeem_without_entering_ticket_number(): void
+    {
+        $event = $this->createEvent([
+            'is_certificate_open' => true,
+            'certificate_redeem_mode' => 'token',
+            'certificate_redeem_token' => 'CERT-SIMPLE',
+            'attendance_require_ticket' => true,
+        ]);
+
+        $reg = EventRegistration::create([
+            'event_id' => $event->id,
+            'guest_name' => 'Siti Mudah',
+            'guest_email' => 'siti@example.com',
+            'guest_phone' => '081234567894',
+            'ticket_number' => 'IHI-EVT-SIMPLE',
+            'payment_status' => 'paid',
+            'form_values' => [],
+        ]);
+
+        // Redeem langsung pakai nama & email + token tanpa input ticket_number
+        $this->post(route('public.events.attendance.submit', $event->id), [
+            'guest_name' => 'Siti Mudah',
+            'guest_email' => 'siti@example.com',
+            'redeem_token' => 'CERT-SIMPLE',
+        ])->assertSessionHas('claimed', true);
+
+        $reg->refresh();
+        $this->assertNotNull($reg->certificate_token);
+        $this->assertNotNull($reg->certificate_redeemed_at);
+    }
 }
