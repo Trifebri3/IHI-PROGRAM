@@ -7,40 +7,63 @@ use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\User;
 use App\Models\UserBiodataValue;
+use App\Services\EventTicketDeliveryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
-use chillerlan\QRCode\Output\QROutputInterface;
 
 class PublicEventController extends Controller
 {
     public function show($id)
     {
-        $event = Event::findOrFail($id);
-        
-        $registeredCount = EventRegistration::where('event_id', $id)->count();
-        $isFull = $registeredCount >= $event->quota;
-        
-        $alreadyRegistered = false;
-        if (auth()->check()) {
-            $alreadyRegistered = EventRegistration::where('event_id', $id)
-                ->where('user_id', auth()->id())
-                ->exists();
+        $event = is_numeric($id)
+            ? Event::findOrFail($id)
+            : Event::where('slug', $id)->firstOrFail();
+
+        if (($event->status ?? 'published') === 'draft') {
+            $canPreview = auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Event Admin'));
+            if (!$canPreview) {
+                abort(404);
+            }
         }
 
-        return view('public.event-show', compact('event', 'registeredCount', 'isFull', 'alreadyRegistered'));
+        $registeredCount = $event->activeRegistrationsCount();
+        $isFull = $registeredCount >= $event->quota;
+
+        $alreadyRegistered = false;
+        $myRegistration = null;
+        $userPhone = null;
+
+        if (auth()->check()) {
+            $myRegistration = EventRegistration::where('event_id', $event->id)
+                ->where('user_id', auth()->id())
+                ->where('payment_status', '!=', 'cancelled')
+                ->first();
+            $alreadyRegistered = (bool) $myRegistration;
+
+            $userPhone = UserBiodataValue::where('user_id', auth()->id())
+                ->whereHas('field', function ($query) {
+                    $query->where('name', 'like', '%hp%')
+                        ->orWhere('name', 'like', '%whatsapp%')
+                        ->orWhere('name', 'like', '%wa%')
+                        ->orWhere('name', 'like', '%telepon%')
+                        ->orWhere('name', 'like', '%phone%');
+                })
+                ->value('value');
+        }
+
+        return view('public.event-show', compact('event', 'registeredCount', 'isFull', 'alreadyRegistered', 'myRegistration', 'userPhone'));
     }
 
     public function register(Request $request, $id)
     {
         $event = Event::findOrFail($id);
-        $registeredCount = EventRegistration::where('event_id', $id)->count();
-        
-        if ($registeredCount >= $event->quota) {
-            return redirect()->back()->with('error', 'Mohon maaf, kuota peserta untuk event ini sudah penuh!');
+
+        if (($event->status ?? 'published') !== 'published') {
+            return redirect()->back()->with('error', 'Pendaftaran event ini sedang tidak aktif.');
         }
 
         // Validate basic fields
@@ -52,7 +75,7 @@ class PublicEventController extends Controller
             if ($event->registration_type === 'external') {
                 return redirect()->away($event->external_link);
             }
-            
+
             $rules['guest_name'] = 'required|string|max:255';
             $rules['guest_email'] = 'required|email|max:255';
             $rules['guest_phone'] = 'required|string|max:20';
@@ -60,52 +83,27 @@ class PublicEventController extends Controller
             if ($event->registration_type === 'external') {
                 return redirect()->away($event->external_link);
             }
+            $rules['guest_phone'] = 'nullable|string|max:20';
         }
 
         // Validate custom form schema fields if any
         $schema = $event->form_schema ?? [];
         $formValues = [];
-        
+
         foreach ($schema as $idx => $field) {
             $fieldName = 'field_' . $idx;
-            $fieldLabel = $field['name'];
             $fieldType = $field['type'];
             $isRequired = isset($field['required']) && $field['required'];
 
             if ($fieldType === 'file') {
-                if ($isRequired) {
-                    $rules[$fieldName] = 'required|file|max:5120'; // max 5MB
-                } else {
-                    $rules[$fieldName] = 'nullable|file|max:5120';
-                }
+                $rules[$fieldName] = ($isRequired ? 'required' : 'nullable') . '|file|max:5120';
             } else {
                 $validationType = $fieldType === 'number' ? 'numeric' : 'string';
-                if ($isRequired) {
-                    $rules[$fieldName] = 'required|' . $validationType;
-                } else {
-                    $rules[$fieldName] = 'nullable|' . $validationType;
-                }
+                $rules[$fieldName] = ($isRequired ? 'required|' : 'nullable|') . $validationType;
             }
         }
 
-        $validated = $request->validate($rules);
-
-        // Check if already registered
-        if (auth()->check()) {
-            $exists = EventRegistration::where('event_id', $id)
-                ->where('user_id', auth()->id())
-                ->exists();
-            if ($exists) {
-                return redirect()->back()->with('error', 'Anda sudah terdaftar dalam event ini.');
-            }
-        } else {
-            $exists = EventRegistration::where('event_id', $id)
-                ->where('guest_email', $request->guest_email)
-                ->exists();
-            if ($exists) {
-                return redirect()->back()->with('error', 'Email ini sudah terdaftar dalam event ini.');
-            }
-        }
+        $request->validate($rules);
 
         // Process custom form inputs
         foreach ($schema as $idx => $field) {
@@ -113,12 +111,9 @@ class PublicEventController extends Controller
             $fieldLabel = $field['name'];
             $fieldType = $field['type'];
 
-            $val = null;
-            if ($request->hasFile($fieldName)) {
-                $val = $request->file($fieldName)->store('event_submissions/' . $id, 'public');
-            } else {
-                $val = $request->input($fieldName);
-            }
+            $val = $request->hasFile($fieldName)
+                ? $request->file($fieldName)->store('event_submissions/' . $id, 'public')
+                : $request->input($fieldName);
 
             $formValues[] = [
                 'label' => $fieldLabel,
@@ -127,36 +122,83 @@ class PublicEventController extends Controller
             ];
         }
 
-        // Generate unique ticket number
-        do {
-            $ticketNumber = 'IHI-EVT-' . strtoupper(Str::random(8));
-        } while (EventRegistration::where('ticket_number', $ticketNumber)->exists());
+        $ticketPrice = (int) ($event->ticket_price ?? 0);
+        $ticketTier = $request->input('ticket_tier', $ticketPrice > 0 ? 'Reguler' : 'Gratis');
 
-        // Save Registration
-        $registration = EventRegistration::create([
-            'event_id' => $id,
-            'user_id' => auth()->check() ? auth()->id() : null,
-            'guest_name' => auth()->check() ? null : trim($request->guest_name),
-            'guest_email' => auth()->check() ? null : trim($request->guest_email),
-            'guest_phone' => auth()->check() ? null : trim($request->guest_phone),
-            'ticket_number' => $ticketNumber,
-            'form_values' => $formValues
-        ]);
+        $txResult = DB::transaction(function () use ($event, $request, $formValues, $ticketPrice, $ticketTier) {
+            $lockedEvent = Event::where('id', $event->id)->lockForUpdate()->firstOrFail();
 
-        // Send Notification Email (Simulated + Actual if SMTP ready)
-        $this->sendEventTicketEmail($registration);
+            $activeCount = EventRegistration::where('event_id', $lockedEvent->id)
+                ->where('payment_status', '!=', 'cancelled')
+                ->count();
 
-        return redirect()->route('public.events.ticket', $ticketNumber)
-            ->with('success', 'Pendaftaran event berhasil! Harap simpan Nomor Tiket dan QR Code Anda.');
+            if ($activeCount >= $lockedEvent->quota) {
+                return ['error' => 'Mohon maaf, kuota peserta untuk event ini sudah penuh!'];
+            }
+
+            if (auth()->check()) {
+                $exists = EventRegistration::where('event_id', $lockedEvent->id)
+                    ->where('user_id', auth()->id())
+                    ->where('payment_status', '!=', 'cancelled')
+                    ->exists();
+                if ($exists) {
+                    return ['error' => 'Anda sudah terdaftar dalam event ini.'];
+                }
+            } else {
+                $exists = EventRegistration::where('event_id', $lockedEvent->id)
+                    ->where('guest_email', trim($request->guest_email))
+                    ->where('payment_status', '!=', 'cancelled')
+                    ->exists();
+                if ($exists) {
+                    return ['error' => 'Email ini sudah terdaftar dalam event ini.'];
+                }
+            }
+
+            do {
+                $ticketNumber = 'IHI-EVT-' . strtoupper(Str::random(8));
+            } while (EventRegistration::where('ticket_number', $ticketNumber)->exists());
+
+            $registration = EventRegistration::create([
+                'event_id' => $lockedEvent->id,
+                'user_id' => auth()->check() ? auth()->id() : null,
+                'guest_name' => auth()->check() ? null : trim($request->guest_name),
+                'guest_email' => auth()->check() ? null : trim($request->guest_email),
+                'guest_phone' => $request->filled('guest_phone') ? trim($request->guest_phone) : null,
+                'ticket_number' => $ticketNumber,
+                'ticket_tier' => $ticketTier,
+                'payment_status' => $ticketPrice > 0 ? 'pending' : 'free',
+                'total_amount' => $ticketPrice,
+                'paid_at' => $ticketPrice > 0 ? null : now(),
+                'form_values' => $formValues,
+            ]);
+
+            return ['registration' => $registration];
+        });
+
+        if (isset($txResult['error'])) {
+            return redirect()->back()->with('error', $txResult['error'])->withInput();
+        }
+
+        /** @var EventRegistration $registration */
+        $registration = $txResult['registration'];
+
+        if ($registration->payment_status === 'pending') {
+            return redirect()->route('public.events.checkout', $registration->ticket_number)
+                ->with('info', 'Slot tiket Anda telah dikunci! Silakan selesaikan pembayaran untuk menerbitkan E-Tiket.');
+        }
+
+        EventTicketDeliveryService::dispatchTicketNotifications($registration);
+
+        return redirect()->route('public.events.ticket', $registration->ticket_number)
+            ->with('success', 'Pendaftaran event berhasil! E-Tiket & QR Code telah dikirim ke Email dan WhatsApp Anda.');
     }
 
     public function registerFast(Request $request, $id)
     {
         $event = Event::findOrFail($id);
-        $registeredCount = EventRegistration::where('event_id', $id)->count();
-        
-        if ($registeredCount >= $event->quota) {
-            return redirect()->back()->with('error', 'Mohon maaf, kuota peserta untuk event ini sudah penuh!');
+
+        if (($event->status ?? 'published') !== 'published') {
+            return redirect()->back()->with('error', 'Pendaftaran event ini sedang tidak aktif.');
         }
 
         $request->validate([
@@ -167,7 +209,6 @@ class PublicEventController extends Controller
         $nomorInduk = trim($request->nomor_induk);
         $nomorHp = trim($request->nomor_hp);
 
-        // Search user through program final_id_number registration
         $progReg = \App\Models\Registration::where('final_id_number', $nomorInduk)->first();
         if (!$progReg) {
             return redirect()->back()->with('error', 'Data Nomor Induk Anda tidak terdaftar di platform kami.');
@@ -175,9 +216,8 @@ class PublicEventController extends Controller
 
         $user = $progReg->user;
 
-        // Verify Phone number across user biodata values
         $phoneMatches = UserBiodataValue::where('user_id', $user->id)
-            ->whereHas('field', function($query) {
+            ->whereHas('field', function ($query) {
                 $query->where('name', 'like', '%hp%')
                     ->orWhere('name', 'like', '%whatsapp%')
                     ->orWhere('name', 'like', '%telepon%')
@@ -190,32 +230,114 @@ class PublicEventController extends Controller
             return redirect()->back()->with('error', 'Nomor HP tidak cocok dengan data profil terdaftar.');
         }
 
-        // Verify event double registration
-        $exists = EventRegistration::where('event_id', $id)
-            ->where('user_id', $user->id)
-            ->exists();
-        if ($exists) {
-            return redirect()->back()->with('error', 'Akun Anda sudah terdaftar dalam event ini.');
+        $ticketPrice = (int) ($event->ticket_price ?? 0);
+
+        $txResult = DB::transaction(function () use ($event, $user, $nomorHp, $ticketPrice) {
+            $lockedEvent = Event::where('id', $event->id)->lockForUpdate()->firstOrFail();
+
+            $activeCount = EventRegistration::where('event_id', $lockedEvent->id)
+                ->where('payment_status', '!=', 'cancelled')
+                ->count();
+
+            if ($activeCount >= $lockedEvent->quota) {
+                return ['error' => 'Mohon maaf, kuota peserta untuk event ini sudah penuh!'];
+            }
+
+            $exists = EventRegistration::where('event_id', $lockedEvent->id)
+                ->where('user_id', $user->id)
+                ->where('payment_status', '!=', 'cancelled')
+                ->exists();
+
+            if ($exists) {
+                return ['error' => 'Akun Anda sudah terdaftar dalam event ini.'];
+            }
+
+            do {
+                $ticketNumber = 'IHI-EVT-' . strtoupper(Str::random(8));
+            } while (EventRegistration::where('ticket_number', $ticketNumber)->exists());
+
+            $registration = EventRegistration::create([
+                'event_id' => $lockedEvent->id,
+                'user_id' => $user->id,
+                'guest_phone' => $nomorHp,
+                'ticket_number' => $ticketNumber,
+                'ticket_tier' => $ticketPrice > 0 ? 'Reguler' : 'Gratis',
+                'payment_status' => $ticketPrice > 0 ? 'pending' : 'free',
+                'total_amount' => $ticketPrice,
+                'paid_at' => $ticketPrice > 0 ? null : now(),
+                'form_values' => []
+            ]);
+
+            return ['registration' => $registration];
+        });
+
+        if (isset($txResult['error'])) {
+            return redirect()->back()->with('error', $txResult['error']);
         }
 
-        // Generate unique ticket number
-        do {
-            $ticketNumber = 'IHI-EVT-' . strtoupper(Str::random(8));
-        } while (EventRegistration::where('ticket_number', $ticketNumber)->exists());
+        /** @var EventRegistration $registration */
+        $registration = $txResult['registration'];
 
-        // Save Registration
-        $registration = EventRegistration::create([
-            'event_id' => $id,
-            'user_id' => $user->id,
-            'ticket_number' => $ticketNumber,
-            'form_values' => [] // fast registration has empty initial custom fields
+        if ($registration->payment_status === 'pending') {
+            return redirect()->route('public.events.checkout', $registration->ticket_number)
+                ->with('info', 'Akun terdeteksi & kuota dikunci! Silakan selesaikan pembayaran.');
+        }
+
+        EventTicketDeliveryService::dispatchTicketNotifications($registration);
+
+        return redirect()->route('public.events.ticket', $registration->ticket_number)
+            ->with('success', 'Pendaftaran cepat berhasil! E-Tiket telah dikirim ke Email dan WhatsApp Anda.');
+    }
+
+    public function showCheckout($ticketNumber)
+    {
+        $registration = EventRegistration::with(['event', 'user'])
+            ->where('ticket_number', $ticketNumber)
+            ->firstOrFail();
+
+        if ($registration->payment_status !== 'pending') {
+            return redirect()->route('public.events.ticket', $registration->ticket_number);
+        }
+
+        return view('public.event-checkout', compact('registration'));
+    }
+
+    public function confirmCheckout(Request $request, $ticketNumber)
+    {
+        $request->validate([
+            'payment_method' => 'nullable|string|max:50',
+            'payment_reference' => 'nullable|string|max:100',
         ]);
 
-        // Send Email
-        $this->sendEventTicketEmail($registration);
+        $registration = DB::transaction(function () use ($request, $ticketNumber) {
+            $reg = EventRegistration::where('ticket_number', $ticketNumber)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return redirect()->route('public.events.ticket', $ticketNumber)
-            ->with('success', 'Pendaftaran cepat berhasil! Akun Anda terdeteksi.');
+            if ($reg->payment_status === 'pending') {
+                $reg->update([
+                    'payment_status' => 'paid',
+                    'paid_at' => now(),
+                    'payment_reference' => $request->input('payment_reference') ?: ('PAY-' . strtoupper(Str::random(8))),
+                ]);
+            }
+
+            return $reg->fresh(['event', 'user']);
+        });
+
+        EventTicketDeliveryService::dispatchTicketNotifications($registration);
+
+        return redirect()->route('public.events.ticket', $registration->ticket_number)
+            ->with('success', 'Pembayaran berhasil dikonfirmasi! E-Tiket resmi telah dikirim ke Email & WhatsApp Anda.');
+    }
+
+    public function showCertificate($token)
+    {
+        $registration = EventRegistration::with(['event', 'user'])
+            ->where('certificate_token', $token)
+            ->firstOrFail();
+
+        return view('public.event-certificate', compact('registration'));
     }
 
     public function showTicket($ticketNumber)
@@ -368,71 +490,16 @@ class PublicEventController extends Controller
             ]);
         }
 
+        $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+
         $name = $registration->user ? $registration->user->name : $registration->guest_name;
 
         return redirect()->back()->with([
-            'success' => 'Absensi & evaluasi Anda berhasil terekam! Terima kasih.',
+            'success' => 'Absensi & evaluasi Anda berhasil terekam! Piagam digital otomatis diterbitkan & dikirim.',
             'claimed' => true,
             'ticket_number' => $ticket,
-            'attendee_name' => $name
+            'attendee_name' => $name,
+            'certificate_token' => $certResult['token'] ?? null,
         ]);
-    }
-
-    private function sendEventTicketEmail($registration)
-    {
-        try {
-            $email = $registration->user ? $registration->user->email : $registration->guest_email;
-            $name = $registration->user ? $registration->user->name : $registration->guest_name;
-            
-            // Build inline base64 QR Code
-            $options = new QROptions([
-                'outputInterface' => \chillerlan\QRCode\Output\QRGdImagePNG::class,
-                'eccLevel' => \chillerlan\QRCode\Common\EccLevel::L,
-                'scale' => 5,
-                'imageBase64' => true,
-            ]);
-            $qrcode = new QRCode($options);
-            $scanUrl = route('superadmin.events.scan-checkin', $registration->ticket_number);
-            $qrDataUri = $qrcode->render($scanUrl);
-
-            // Log entry
-            Log::info("=== EVENT REGISTRATION SUCCESS EMAIL ===");
-            Log::info("Recipient: {$email} ({$name})");
-            Log::info("Event: {$registration->event->title}");
-            Log::info("Ticket: {$registration->ticket_number}");
-            Log::info("=========================================");
-
-            if (config('mail.mailers.smtp.host')) {
-                Mail::send([], [], function ($message) use ($email, $name, $registration, $qrDataUri) {
-                    $message->to($email, $name)
-                        ->subject("Tiket Pendaftaran Event: " . $registration->event->title)
-                        ->html("
-                            <div style='font-family: sans-serif; padding: 25px; max-width: 600px; margin: auto; border: 1px solid #e5e7eb; border-radius: 16px; background-color: #ffffff;'>
-                                <div style='text-align: center; margin-bottom: 20px;'>
-                                    <span style='font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #047857; background-color: #ecfdf5; padding: 6px 16px; border-radius: 9999px;'>Institut Hijau Indonesia</span>
-                                </div>
-                                <h2 style='color: #1f2937; font-size: 20px; font-weight: 800; text-align: center; margin-top: 10px; margin-bottom: 5px;'>Pendaftaran Event Berhasil!</h2>
-                                <p style='color: #4b5563; font-size: 14px; text-align: center;'>Halo <strong>{$name}</strong>, Anda resmi terdaftar dalam kegiatan:</p>
-                                
-                                <div style='border: 1px solid #e5e7eb; border-radius: 12px; padding: 15px; margin: 20px 0; background-color: #f9fafb;'>
-                                    <h3 style='margin: 0 0 10px 0; color: #047857; font-size: 15px; font-weight: 800;'>{$registration->event->title}</h3>
-                                    <p style='margin: 4px 0; font-size: 12px; color: #4b5563;'><strong>Nomor Tiket:</strong> <span style='font-family: monospace; font-weight: bold; color: #047857;'>{$registration->ticket_number}</span></p>
-                                    <p style='margin: 4px 0; font-size: 12px; color: #4b5563;'><strong>Tanggal:</strong> " . date('d M Y', strtotime($registration->event->event_date)) . " - {$registration->event->event_time} WIB</p>
-                                    <p style='margin: 4px 0; font-size: 12px; color: #4b5563;'><strong>Tempat:</strong> {$registration->event->location}</p>
-                                </div>
-
-                                <p style='color: #4b5563; font-size: 13px; text-align: center; margin-bottom: 10px;'>Gunakan QR Code di bawah ini untuk ditunjukkan kepada petugas saat absensi check-in:</p>
-                                <div style='text-align: center; margin: 15px 0;'>
-                                    <img src='{$qrDataUri}' style='border: 1px solid #e5e7eb; padding: 8px; border-radius: 12px; width: 180px; height: 180px;' />
-                                </div>
-                                
-                                <p style='color: #4b5563; font-size: 12px; text-align: center;'>Jika Anda mengikuti kelas online, tautan pertemuan dapat diakses di bagian tempat di atas.</p>
-                            </div>
-                        ");
-                });
-            }
-        } catch (\Exception $e) {
-            Log::error("Failed to send event ticket email: " . $e->getMessage());
-        }
     }
 }

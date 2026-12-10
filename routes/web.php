@@ -84,11 +84,14 @@ Route::get('/highlights/{id}/click', function ($id) {
     return redirect()->away($highlight->link_url);
 })->name('public.highlights.click');
 
-Route::get('/events/{id}', [\App\Http\Controllers\Public\PublicEventController::class, 'show'])->name('public.events.show')->whereNumber('id');
-Route::post('/events/{id}/register', [\App\Http\Controllers\Public\PublicEventController::class, 'register'])->name('public.events.register')->whereNumber('id');
 Route::get('/events/ticket/{ticket_number}', [\App\Http\Controllers\Public\PublicEventController::class, 'showTicket'])->name('public.events.ticket');
-Route::post('/events/{id}/register-fast', [\App\Http\Controllers\Public\PublicEventController::class, 'registerFast'])->name('public.events.register_fast')->whereNumber('id');
+Route::get('/events/checkout/{ticket_number}', [\App\Http\Controllers\Public\PublicEventController::class, 'showCheckout'])->name('public.events.checkout');
+Route::post('/events/checkout/{ticket_number}/confirm', [\App\Http\Controllers\Public\PublicEventController::class, 'confirmCheckout'])->name('public.events.checkout.confirm');
+Route::get('/events/certificate/{token}', [\App\Http\Controllers\Public\PublicEventController::class, 'showCertificate'])->name('public.events.certificate');
 Route::post('/events/autofill-account', [\App\Http\Controllers\Public\PublicEventController::class, 'autofillAccount'])->name('public.events.autofill_account');
+Route::get('/events/{id}', [\App\Http\Controllers\Public\PublicEventController::class, 'show'])->name('public.events.show');
+Route::post('/events/{id}/register', [\App\Http\Controllers\Public\PublicEventController::class, 'register'])->name('public.events.register')->whereNumber('id');
+Route::post('/events/{id}/register-fast', [\App\Http\Controllers\Public\PublicEventController::class, 'registerFast'])->name('public.events.register_fast')->whereNumber('id');
 Route::get('/events/{id}/attendance', [\App\Http\Controllers\Public\PublicEventController::class, 'showAttendance'])->name('public.events.attendance')->whereNumber('id');
 Route::post('/events/{id}/attendance/verify-ticket', [\App\Http\Controllers\Public\PublicEventController::class, 'verifyTicketForAttendance'])->name('public.events.attendance.verify')->whereNumber('id');
 Route::post('/events/{id}/attendance/submit', [\App\Http\Controllers\Public\PublicEventController::class, 'submitAttendance'])->name('public.events.attendance.submit')->whereNumber('id');
@@ -335,6 +338,10 @@ Route::prefix('superadmin')
         Route::get('/events/{id}/recap/print', [SuperEventController::class, 'printRecap'])->name('events.recap.print');
         Route::get('/events/scan-checkin/{ticket_number}', [SuperEventController::class, 'scanCheckin'])->name('events.scan-checkin');
         Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
+        Route::post('/events/{id}/pricing-status', [SuperEventController::class, 'updatePricingAndStatus'])->name('events.pricing.update');
+        Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
+        Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
+        Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
 
 
 
@@ -688,6 +695,28 @@ Route::get('/session/keep-alive', function (\Illuminate\Http\Request $request) {
 })->name('session.keep_alive');
 
 require __DIR__.'/auth.php';
+
+// Event Admin RBAC Routes (Event Manager & Super Admin)
+Route::prefix('event-admin')->name('eventadmin.')->middleware(['auth', 'verified', \Spatie\Permission\Middleware\RoleMiddleware::class . ':Super Admin|Event Admin'])->group(function () {
+    Route::get('/events', [SuperEventController::class, 'index'])->name('events.index');
+    Route::post('/events/store', [SuperEventController::class, 'store'])->name('events.store');
+    Route::delete('/events/{id}/delete', [SuperEventController::class, 'destroy'])->name('events.delete');
+    Route::get('/events/{id}/dashboard', [SuperEventController::class, 'showDashboard'])->name('events.dashboard');
+    Route::post('/events/{id}/pricing-status', [SuperEventController::class, 'updatePricingAndStatus'])->name('events.pricing.update');
+    Route::post('/events/{id}/form-builder/store', [SuperEventController::class, 'storeFormSchema'])->name('events.form.store');
+    Route::delete('/events/{id}/form-builder/{index}/delete', [SuperEventController::class, 'deleteFormSchema'])->name('events.form.delete');
+    Route::post('/events/{id}/attendance-form/store', [SuperEventController::class, 'storeAttendanceFormSchema'])->name('events.attendance_form.store');
+    Route::delete('/events/{id}/attendance-form/{index}/delete', [SuperEventController::class, 'deleteAttendanceFormSchema'])->name('events.attendance_form.delete');
+    Route::post('/events/{id}/attendance/toggle', [SuperEventController::class, 'toggleAttendance'])->name('events.attendance.toggle');
+    Route::post('/events/{id}/attendance/settings', [SuperEventController::class, 'updateAttendanceSettings'])->name('events.attendance.settings');
+    Route::get('/events/{id}/scanner', [SuperEventController::class, 'showScanner'])->name('events.scanner');
+    Route::get('/events/{id}/recap/print', [SuperEventController::class, 'printRecap'])->name('events.recap.print');
+    Route::get('/events/scan-checkin/{ticket_number}', [SuperEventController::class, 'scanCheckin'])->name('events.scan-checkin');
+    Route::post('/events/{id}/certificate/upload', [SuperEventController::class, 'uploadCertificateTemplate'])->name('events.certificate.upload');
+    Route::post('/events/{id}/registrations/{registrationId}/confirm-payment', [SuperEventController::class, 'confirmPayment'])->name('events.payment.confirm');
+    Route::post('/events/{id}/registrations/{registrationId}/share-certificate', [SuperEventController::class, 'shareCertificate'])->name('events.certificate.share');
+    Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
+});
 
 Route::fallback(function (\Illuminate\Http\Request $request) {
     \Illuminate\Support\Facades\Log::warning('404 Not Found', [

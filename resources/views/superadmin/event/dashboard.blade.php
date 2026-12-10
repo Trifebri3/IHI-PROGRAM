@@ -29,6 +29,86 @@
         </div>
     @endif
 
+    @if(isset($salesStats))
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Total Tiket Aktif</span>
+                <div class="text-xl font-black text-slate-900 mt-1">{{ $salesStats['total_registrations'] }} / {{ $event->quota }}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Lunas / Gratis</span>
+                <div class="text-xl font-black text-emerald-700 mt-1">{{ $salesStats['paid_count'] + $salesStats['free_count'] }}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Pending Bayar</span>
+                <div class="text-xl font-black text-amber-600 mt-1">{{ $salesStats['pending_count'] }}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Total Pendapatan</span>
+                <div class="text-lg font-black text-emerald-800 mt-1">Rp {{ number_format($salesStats['total_revenue'], 0, ',', '.') }}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Peserta Hadir</span>
+                <div class="text-xl font-black text-sky-700 mt-1">{{ $salesStats['attended_count'] }}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-3xs">
+                <span class="text-[10px] font-black uppercase text-slate-400">Piagam Terkirim</span>
+                <div class="text-xl font-black text-indigo-700 mt-1">{{ $salesStats['certificate_shared_count'] }}</div>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-sm font-black text-slate-800">Pengaturan Tiket, Status Draft/Publik &amp; Auto-Share</h3>
+                    <p class="text-xs text-slate-400">Kelola harga tiket, batas kuota, status publikasi, serta otomatisasi Email/WhatsApp &amp; Piagam.</p>
+                </div>
+                <form action="{{ route('superadmin.events.certificate.bulk_share', $event->id) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold uppercase tracking-wider shadow-xs transition cursor-pointer">
+                        🚀 Auto-Share Piagam ke Semua Peserta Hadir
+                    </button>
+                </form>
+            </div>
+
+            <form action="{{ route('superadmin.events.pricing.update', $event->id) }}" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                @csrf
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status Event</label>
+                    <select name="status" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                        <option value="published" @selected(($event->status ?? 'published') === 'published')>Published</option>
+                        <option value="draft" @selected(($event->status ?? '') === 'draft')>Draft</option>
+                        <option value="closed" @selected(($event->status ?? '') === 'closed')>Closed</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Harga Tiket (Rp)</label>
+                    <input type="number" name="ticket_price" min="0" value="{{ (int) ($event->ticket_price ?? 0) }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Kuota Maksimal</label>
+                    <input type="number" name="quota" min="1" value="{{ (int) $event->quota }}" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-bold">
+                </div>
+                <div>
+                    <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider transition cursor-pointer">
+                        Simpan Pengaturan
+                    </button>
+                </div>
+                <div class="sm:col-span-4 flex flex-wrap gap-5 pt-1 text-xs font-semibold text-slate-600">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="auto_share_certificate" value="1" @checked($event->auto_share_certificate ?? true) class="rounded text-emerald-600"> Auto-Share Piagam saat Check-In
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="whatsapp_notification_enabled" value="1" @checked($event->whatsapp_notification_enabled ?? true) class="rounded text-emerald-600"> Auto-Kirim WhatsApp (Fonnte)
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="email_notification_enabled" value="1" @checked($event->email_notification_enabled ?? true) class="rounded text-emerald-600"> Auto-Kirim Email
+                    </label>
+                </div>
+            </form>
+        </div>
+    @endif
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2 space-y-5 h-fit">

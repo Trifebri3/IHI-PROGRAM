@@ -77,6 +77,11 @@
             </div>
 
             <div class="space-y-2">
+                @if($registration->certificate_token)
+                    <a href="{{ route('public.events.certificate', $registration->certificate_token) }}" class="block w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition shadow-md">
+                        🏆 Lihat &amp; Bagikan Piagam Digital &rarr;
+                    </a>
+                @endif
                 <a href="{{ route('public.events.attendance', $registration->event->id) }}" class="block w-full py-3 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition shadow-md shadow-emerald-100">
                     ✍️ Form Absensi & Evaluasi Acara &rarr;
                 </a>
@@ -93,5 +98,6 @@
         &copy; 2026 Institut Hijau Indonesia. All Rights Reserved.
     </div>
 
+    <x-system-notifications />
 </body>
 </html>

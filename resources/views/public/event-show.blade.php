@@ -76,9 +76,14 @@
                             <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Tempat / Lokasi</span>
                             <span class="block font-bold text-slate-800 text-sm leading-snug">📍 {{ $event->location }}</span>
                         </div>
-                        <div class="space-y-1 sm:col-span-2 pt-3 border-t border-slate-200">
-                            <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Ketersediaan Kuota</span>
-                            <span class="block font-black text-emerald-800 text-sm">👥 Terisi {{ $registeredCount }} / {{ $event->quota }} Kuota Peserta</span>
+                        <div class="space-y-1 sm:col-span-2 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Ketersediaan Kuota (Real-Time)</span>
+                                <span id="live-quota-badge" class="block font-black text-emerald-800 text-sm">👥 Terisi {{ $registeredCount }} / {{ $event->quota }} Kuota Peserta</span>
+                            </div>
+                            <span class="px-3 py-1.5 rounded-xl text-xs font-black {{ ($event->ticket_price ?? 0) > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-100 text-emerald-800' }}">
+                                {{ ($event->ticket_price ?? 0) > 0 ? 'Tiket: Rp ' . number_format($event->ticket_price, 0, ',', '.') : 'Tiket: Gratis' }}
+                            </span>
                         </div>
                     </div>
 
@@ -99,9 +104,18 @@
                         <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-bold text-center">
                             🚫 Mohon maaf, pendaftaran ditutup karena kuota penuh.
                         </div>
-                    @elseif($alreadyRegistered)
-                        <div class="p-4 bg-emerald-50 border border-emerald-250 text-emerald-850 rounded-xl text-xs font-bold text-center">
-                            <span>✅ Anda sudah terdaftar dalam event ini!</span>
+                    @elseif($alreadyRegistered && $myRegistration)
+                        <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold text-center space-y-3">
+                            <span class="block">✅ Anda sudah terdaftar dalam event ini!</span>
+                            @if($myRegistration->payment_status === 'pending')
+                                <a href="{{ route('public.events.checkout', $myRegistration->ticket_number) }}" class="block w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold uppercase tracking-wider transition">
+                                    Lanjutkan Pembayaran &rarr;
+                                </a>
+                            @else
+                                <a href="{{ route('public.events.ticket', $myRegistration->ticket_number) }}" class="block w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition">
+                                    Lihat E-Tiket &amp; QR Code &rarr;
+                                </a>
+                            @endif
                         </div>
                     @else
                         
@@ -177,8 +191,8 @@
                                             </div>
                                         @endif
 
-                                        <button type="submit" class="w-full py-3.5 bg-emerald-650 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-xs hover:shadow-sm transition-all text-center cursor-pointer">
-                                            Daftar Event &rarr;
+                                        <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-xs hover:shadow-sm transition-all text-center cursor-pointer">
+                                            {{ ($event->ticket_price ?? 0) > 0 ? 'Lanjut ke Checkout Tiket →' : 'Daftar & Dapatkan E-Tiket →' }}
                                         </button>
                                     </form>
                                 </div>
@@ -208,8 +222,14 @@
                                 <!-- Registered Logged-in Auth Member -->
                                 <form action="{{ route('public.events.register', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                                     @csrf
-                                    <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-800 font-bold flex items-center gap-2">
-                                        <span>👤 Mendaftar sebagai: <strong>{{ auth()->user()->name }}</strong></span>
+                                    <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-800 font-bold space-y-0.5">
+                                        <div>👤 Akun Terdeteksi: <strong>{{ auth()->user()->name }}</strong></div>
+                                        <div class="text-[10px] text-emerald-700/80 font-medium">{{ auth()->user()->email }} (data profil disesuaikan otomatis)</div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">No. WhatsApp (Untuk Kirim E-Tiket &amp; Piagam)</label>
+                                        <input type="text" name="guest_phone" value="{{ old('guest_phone', $userPhone) }}" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: 08123456789">
                                     </div>
 
                                     <!-- Custom Schema Fields -->
@@ -237,8 +257,8 @@
                                         </div>
                                     @endif
 
-                                    <button type="submit" class="w-full py-3.5 bg-emerald-650 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-xs hover:shadow-sm transition-all text-center cursor-pointer">
-                                        Daftar Event &rarr;
+                                    <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-[11px] uppercase tracking-wider rounded-xl shadow-xs hover:shadow-sm transition-all text-center cursor-pointer">
+                                        {{ ($event->ticket_price ?? 0) > 0 ? 'Lanjut ke Checkout Tiket →' : 'Daftar & Dapatkan E-Tiket →' }}
                                     </button>
                                 </form>
                             @endif
@@ -281,5 +301,25 @@
             }
         </script>
     @endif
+
+    <script>
+        (function () {
+            const quotaEl = document.getElementById('live-quota-badge');
+            if (!quotaEl) return;
+            const syncUrl = @json(url('/api/v1/events/' . $event->id . '/availability'));
+            setInterval(function () {
+                if (document.visibilityState !== 'visible') return;
+                fetch(syncUrl, { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (json) {
+                        if (json && json.data) {
+                            quotaEl.textContent = '👥 Terisi ' + json.data.registered_count + ' / ' + json.data.quota + ' Kuota Peserta';
+                        }
+                    })
+                    .catch(function () {});
+            }, 15000);
+        })();
+    </script>
+    <x-system-notifications />
 </body>
 </html>

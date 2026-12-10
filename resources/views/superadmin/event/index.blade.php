@@ -50,6 +50,21 @@
                         <input type="number" name="quota" value="100" min="1" class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" required>
                     </div>
                     <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Harga Tiket (Rp, 0 = Gratis)</label>
+                        <input type="number" name="ticket_price" value="0" min="0" class="w-full p-3 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Status Event</label>
+                        <select name="status" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-700 font-bold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none">
+                            <option value="published">Published (Buka Umum)</option>
+                            <option value="draft">Draft (Disembunyikan)</option>
+                            <option value="closed">Closed (Ditutup)</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Tipe Registrasi</label>
                         <select name="registration_type" id="registration_type" class="w-full p-3 border border-slate-200 rounded-xl text-xs bg-white text-slate-750 font-bold focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition outline-none" onchange="toggleExternalLinkField(this.value)">
                             <option value="public">️ Terbuka Umum</option>
@@ -57,6 +72,18 @@
                             <option value="logged_in"> Wajib Login</option>
                         </select>
                     </div>
+                </div>
+
+                <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-[11px] font-semibold text-slate-600">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="auto_share_certificate" value="1" checked class="rounded text-emerald-600"> Auto-Share Piagam setelah hadir
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="whatsapp_notification_enabled" value="1" checked class="rounded text-emerald-600"> Kirim E-Tiket &amp; Piagam via WhatsApp (Fonnte)
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="email_notification_enabled" value="1" checked class="rounded text-emerald-600"> Kirim E-Tiket &amp; Piagam via Email
+                    </label>
                 </div>
 
                 <div id="external_link_container" class="hidden">

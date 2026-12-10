@@ -40,6 +40,13 @@ return [
     'key' => env('ALUMNI_CLIENT_KEY'),
 ],
 
+'fonnte' => [
+    'token' => env('FONNTE_TOKEN', '14bLfhzs11EdUvkZADqA'),
+    'sender' => env('FONNTE_SENDER', '6287889645086'),
+    'name' => env('FONNTE_NAME', 'care institut hijau indonesia'),
+    'endpoint' => env('FONNTE_ENDPOINT', 'https://api.fonnte.com/send'),
+],
+
 
 
 

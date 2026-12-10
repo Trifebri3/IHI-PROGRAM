@@ -69,6 +69,11 @@ Route::prefix('v1')->group(function () {
     Route::post('/alumni-client/login', [\App\Http\Controllers\Api\AlumniClientApiController::class, 'login']);
     Route::get('/alumni-client/details/{registrationId}', [\App\Http\Controllers\Api\AlumniClientApiController::class, 'getAlumniDetails']);
     Route::post('/alumni-client/sync/{registrationId}', [\App\Http\Controllers\Api\AlumniClientApiController::class, 'syncAlumniToClient']);
+
+    // Real-time Event & Ticket Sync API
+    Route::get('/events/{event}/availability', [\App\Http\Controllers\Api\EventTicketApiController::class, 'availability']);
+    Route::post('/events/{event}/sync', [\App\Http\Controllers\Api\EventTicketApiController::class, 'syncAvailability']);
+    Route::post('/events/payment-webhook', [\App\Http\Controllers\Api\EventTicketApiController::class, 'paymentWebhook']);
 });
 
 

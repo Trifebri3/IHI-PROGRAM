@@ -5,14 +5,32 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Services\EventTicketDeliveryService;
 use App\Services\ImageOptimizationService;
 use Illuminate\Http\Request;
 
 class SuperEventController extends Controller
 {
+    private function authorizeEventAccess(Event $event): void
+    {
+        $user = auth()->user();
+        if ($user && $user->hasRole('Super Admin')) {
+            return;
+        }
+
+        if (!$user || !$user->hasRole('Event Admin') || (int) $event->created_by !== (int) $user->id) {
+            abort(403, 'Anda tidak memiliki hak akses untuk mengelola event ini.');
+        }
+    }
+
     public function index()
     {
-        $events = Event::withCount('registrations')->orderBy('event_date', 'desc')->get();
+        $query = Event::withCount('registrations')->orderBy('event_date', 'desc');
+        if (auth()->check() && !auth()->user()->hasRole('Super Admin')) {
+            $query->where('created_by', auth()->id());
+        }
+
+        $events = $query->get();
         return view('superadmin.event.index', compact('events'));
     }
 
@@ -24,8 +42,11 @@ class SuperEventController extends Controller
             'event_date' => 'required|date',
             'event_time' => 'required',
             'quota' => 'required|integer|min:1',
+            'ticket_price' => 'nullable|integer|min:0',
+            'status' => 'nullable|in:draft,published,closed',
             'registration_type' => 'required|in:public,external,logged_in',
             'external_link' => 'nullable|required_if:registration_type,external|url|max:500',
+            'payment_instructions' => 'nullable|string|max:2000',
             'banner' => 'nullable|image|max:3072'
         ]);
 
@@ -34,30 +55,126 @@ class SuperEventController extends Controller
             $bannerPath = ImageOptimizationService::storeOptimizedBanner($request->file('banner'), 'event_banners');
         }
 
-        Event::create([
+        $event = Event::create([
+            'created_by' => auth()->id(),
             'title' => trim($request->title),
             'description' => $request->description,
             'location' => trim($request->location),
             'event_date' => $request->event_date,
             'event_time' => $request->event_time,
             'quota' => $request->quota,
+            'ticket_price' => (int) ($request->input('ticket_price', 0) ?? 0),
+            'status' => $request->input('status', 'published') ?: 'published',
             'registration_type' => $request->registration_type,
             'external_link' => $request->registration_type === 'external' ? $request->external_link : null,
             'banner_path' => $bannerPath,
+            'auto_share_certificate' => $request->has('auto_share_certificate') ? (bool) $request->boolean('auto_share_certificate') : true,
+            'whatsapp_notification_enabled' => $request->has('whatsapp_notification_enabled') ? (bool) $request->boolean('whatsapp_notification_enabled') : true,
+            'email_notification_enabled' => $request->has('email_notification_enabled') ? (bool) $request->boolean('email_notification_enabled') : true,
+            'payment_instructions' => $request->payment_instructions,
             'form_schema' => []
         ]);
 
-        return redirect()->route('superadmin.events.index')->with('success', 'Event baru berhasil dipublikasikan!');
+        return redirect()->back()->with('success', 'Event "' . $event->title . '" berhasil disimpan!');
     }
 
     // --- 🚀 METHOD BARU: DEDICATED EVENT DASHBOARD & LIVE RECAP ---
     public function showDashboard($id)
     {
         $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
         // Tarik semua data pendaftar lengkap beserta jawaban kustom JSON & status absennya
         $recapSubmissions = EventRegistration::with('user')->where('event_id', $id)->orderBy('created_at', 'desc')->get();
 
-        return view('superadmin.event.dashboard', compact('event', 'recapSubmissions'));
+        $salesStats = [
+            'total_registrations' => $recapSubmissions->where('payment_status', '!=', 'cancelled')->count(),
+            'paid_count' => $recapSubmissions->where('payment_status', 'paid')->count(),
+            'free_count' => $recapSubmissions->where('payment_status', 'free')->count(),
+            'pending_count' => $recapSubmissions->where('payment_status', 'pending')->count(),
+            'attended_count' => $recapSubmissions->whereNotNull('attended_at')->count(),
+            'total_revenue' => (int) $recapSubmissions->where('payment_status', 'paid')->sum('total_amount'),
+            'wa_sent_count' => $recapSubmissions->whereNotNull('wa_sent_at')->count(),
+            'email_sent_count' => $recapSubmissions->whereNotNull('email_sent_at')->count(),
+            'certificate_shared_count' => $recapSubmissions->whereNotNull('certificate_shared_at')->count(),
+        ];
+
+        return view('superadmin.event.dashboard', compact('event', 'recapSubmissions', 'salesStats'));
+    }
+
+    public function updatePricingAndStatus(Request $request, $id)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $validated = $request->validate([
+            'status' => 'required|in:draft,published,closed',
+            'quota' => 'required|integer|min:1',
+            'ticket_price' => 'required|integer|min:0',
+            'payment_instructions' => 'nullable|string|max:2000',
+        ]);
+
+        $event->update([
+            'status' => $validated['status'],
+            'quota' => $validated['quota'],
+            'ticket_price' => $validated['ticket_price'],
+            'payment_instructions' => $validated['payment_instructions'] ?? null,
+            'auto_share_certificate' => $request->boolean('auto_share_certificate'),
+            'whatsapp_notification_enabled' => $request->boolean('whatsapp_notification_enabled'),
+            'email_notification_enabled' => $request->boolean('email_notification_enabled'),
+        ]);
+
+        return redirect()->back()->with('success', 'Pengaturan harga, kuota, status event, dan auto-notifikasi berhasil diperbarui!');
+    }
+
+    public function confirmPayment($id, $registrationId)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $registration = EventRegistration::where('event_id', $event->id)->findOrFail($registrationId);
+        $registration->update([
+            'payment_status' => 'paid',
+            'paid_at' => now(),
+            'payment_reference' => $registration->payment_reference ?: ('MANUAL-' . strtoupper(substr(md5(uniqid()), 0, 8))),
+        ]);
+
+        $delivery = EventTicketDeliveryService::dispatchTicketNotifications($registration);
+
+        return redirect()->back()->with('success', 'Pembayaran dikonfirmasi & E-Tiket terkirim (Email: ' . ($delivery['email_sent'] ? 'OK' : 'Skip') . ', WA: ' . ($delivery['wa_sent'] ? 'OK' : 'Skip') . ').');
+    }
+
+    public function shareCertificate($id, $registrationId)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $registration = EventRegistration::where('event_id', $event->id)->findOrFail($registrationId);
+        if (!$registration->attended_at) {
+            $registration->update(['attended_at' => now()]);
+        }
+
+        $res = EventTicketDeliveryService::issueAndShareCertificate($registration);
+
+        return redirect()->back()->with('success', 'Piagam berhasil diterbitkan & dibagikan! Token: ' . ($res['token'] ?? '-'));
+    }
+
+    public function bulkShareCertificates($id)
+    {
+        $event = Event::findOrFail($id);
+        $this->authorizeEventAccess($event);
+
+        $attendees = EventRegistration::where('event_id', $event->id)
+            ->whereNotNull('attended_at')
+            ->get();
+
+        $count = 0;
+        foreach ($attendees as $reg) {
+            EventTicketDeliveryService::issueAndShareCertificate($reg);
+            $count++;
+        }
+
+        return redirect()->back()->with('success', "Berhasil menerbitkan & auto-share piagam untuk {$count} peserta hadir!");
     }
 
     public function storeFormSchema(Request $request, $id)
@@ -213,13 +330,16 @@ public function deleteAttendanceFormSchema($id, $index)
             $registration->update(['attended_at' => now()]);
         }
 
+        $certResult = EventTicketDeliveryService::issueAndShareCertificate($registration);
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'already_attended' => false,
                 'name' => $name,
                 'ticket' => $ticketNumber,
-                'message' => "Absensi {$name} ({$ticketNumber}) berhasil dicatat!"
+                'certificate_token' => $certResult['token'] ?? null,
+                'message' => "Absensi {$name} ({$ticketNumber}) berhasil dicatat & piagam otomatis diterbitkan!"
             ]);
         }
 

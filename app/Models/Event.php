@@ -3,26 +3,73 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Event extends Model
 {
     protected $fillable = [
-        'title', 'description', 'form_schema', 'location', 'event_date', 'event_time', 
-        'quota', 'banner_path', 'attendance_token', 'certificate_template_path', 
-        'is_attendance_open', 'registration_type', 'external_link', 'attendance_form_schema', 
-        'certificate_link', 'attendance_method', 'attendance_require_ticket'
+        'created_by', 'title', 'slug', 'description', 'form_schema', 'location', 'event_date', 'event_time',
+        'quota', 'ticket_price', 'ticket_tiers', 'banner_path', 'attendance_token', 'certificate_template_path',
+        'is_attendance_open', 'registration_type', 'status', 'external_link', 'attendance_form_schema',
+        'certificate_link', 'auto_share_certificate', 'whatsapp_notification_enabled', 'email_notification_enabled',
+        'payment_instructions', 'attendance_method', 'attendance_require_ticket'
     ];
 
     // WAJIB: Casting otomatis format teks blob menjadi array
     protected $casts = [
         'form_schema' => 'array',
         'attendance_form_schema' => 'array',
-        'attendance_require_ticket' => 'boolean'
+        'ticket_tiers' => 'array',
+        'attendance_require_ticket' => 'boolean',
+        'is_attendance_open' => 'boolean',
+        'auto_share_certificate' => 'boolean',
+        'whatsapp_notification_enabled' => 'boolean',
+        'email_notification_enabled' => 'boolean',
+        'ticket_price' => 'integer',
+        'quota' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Event $event) {
+            if (empty($event->slug) && !empty($event->title)) {
+                $base = Str::slug($event->title) ?: 'event';
+                $slug = $base;
+                $counter = 2;
+                while (static::where('slug', $slug)->exists()) {
+                    $slug = $base . '-' . $counter++;
+                }
+                $event->slug = $slug;
+            }
+        });
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
 
     public function registrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);
+    }
+
+    public function activeRegistrationsCount(): int
+    {
+        return $this->registrations()
+            ->where('payment_status', '!=', 'cancelled')
+            ->count();
+    }
+
+    public function remainingQuota(): int
+    {
+        return max(0, (int) $this->quota - $this->activeRegistrationsCount());
+    }
+
+    public function isSoldOut(): bool
+    {
+        return $this->remainingQuota() <= 0;
     }
 }

@@ -9,15 +9,23 @@ class EventRegistration extends Model
 {
     protected $fillable = [
         'user_id', 'event_id', 'form_values', 'attended_at',
-        'guest_name', 'guest_email', 'guest_phone', 'ticket_number', 'attendance_form_values',
-        'is_eligible_for_certificate'
+        'guest_name', 'guest_email', 'guest_phone', 'ticket_number',
+        'ticket_tier', 'payment_status', 'total_amount', 'payment_reference',
+        'paid_at', 'wa_sent_at', 'email_sent_at',
+        'attendance_form_values', 'is_eligible_for_certificate',
+        'certificate_token', 'certificate_shared_at'
     ];
 
     protected $casts = [
         'form_values' => 'array',
         'attendance_form_values' => 'array',
         'attended_at' => 'datetime',
+        'paid_at' => 'datetime',
+        'wa_sent_at' => 'datetime',
+        'email_sent_at' => 'datetime',
+        'certificate_shared_at' => 'datetime',
         'is_eligible_for_certificate' => 'boolean',
+        'total_amount' => 'integer',
     ];
 
     public function user(): BelongsTo

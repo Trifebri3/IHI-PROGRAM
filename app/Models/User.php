@@ -115,7 +115,8 @@ protected $fillable = [
     {
         return $this->verification?->status === 'verified'
             || $this->hasRole('Super Admin')
-            || $this->hasRole('Admin Program');
+            || $this->hasRole('Admin Program')
+            || $this->hasRole('Event Admin');
     }
 
     // Helper cek apakah akun dibatasi di Green Forum
