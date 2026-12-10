@@ -643,6 +643,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/sso/elearning', [SSOController::class, 'redirectToElearning'])->name('sso.elearning');
     Route::get('/sso/alumni', [SSOController::class, 'redirectToAlumni'])->name('sso.alumni');
     Route::get('/sso/forum', [SSOController::class, 'redirectToForum'])->name('sso.forum');
+    Route::get('/sso/care', [SSOController::class, 'redirectToCare'])->name('sso.care');
+    Route::get('/sso/authorize', [SSOController::class, 'authorizeRedirect'])->name('sso.authorize');
     Route::post('/mode/switch-participant', [DashboardController::class, 'switchToParticipant'])->name('mode.switch.participant');
     Route::post('/mode/switch-admin', [DashboardController::class, 'switchToAdmin'])->name('mode.switch.admin');
 });

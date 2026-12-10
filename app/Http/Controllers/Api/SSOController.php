@@ -92,6 +92,67 @@ class SSOController extends Controller
     }
 
     /**
+     * GET /sso/care (Web Route, middleware: auth)
+     * Redirect langsung user yang sudah login di Portal Program ke CARE IHI secara otomatis.
+     */
+    public function redirectToCare(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->is_blocked) {
+            return redirect()->route('dashboard')->with('error', 'Akun Anda sedang ditangguhkan oleh admin.');
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $careUrl = rtrim(config('services.care.url', 'https://care.instituthijauindonesia.or.id'), '/');
+
+        return redirect()->away($careUrl . '/sso/callback?token=' . urlencode($token));
+    }
+
+    /**
+     * GET /sso/authorize?redirect=... (Web Route, middleware: auth)
+     * Endpoint SSO generik untuk aplikasi ekosistem IHI yang mengirim parameter redirect callback.
+     */
+    public function authorizeRedirect(Request $request)
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return redirect()->route('login');
+        }
+
+        if ($user->is_blocked) {
+            return redirect()->route('dashboard')->with('error', 'Akun Anda sedang ditangguhkan oleh admin.');
+        }
+
+        $redirectUrl = trim((string) $request->query('redirect', ''));
+        $parsed = parse_url($redirectUrl);
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+
+        $allowedHosts = [
+            'care.instituthijauindonesia.or.id',
+            'forum.instituthijauindonesia.or.id',
+            'alumni.instituthijauindonesia.or.id',
+            'e-learning.instituthijauindonesia.or.id',
+            'localhost',
+            '127.0.0.1',
+        ];
+
+        if ($redirectUrl === '' || !in_array($host, $allowedHosts, true)) {
+            $redirectUrl = rtrim(config('services.care.url', 'https://care.instituthijauindonesia.or.id'), '/') . '/sso/callback';
+        }
+
+        $token = self::issueOneTimeToken($user);
+        $separator = str_contains($redirectUrl, '?') ? '&' : '?';
+
+        return redirect()->away($redirectUrl . $separator . 'token=' . urlencode($token));
+    }
+
+    /**
      * POST /api/sso/login (Legacy API Key login)
      */
     public function loginApi(Request $request)

@@ -40,6 +40,10 @@ return [
     'url' => rtrim(env('FORUM_URL', 'https://forum.instituthijauindonesia.or.id'), '/'),
 ],
 
+'care' => [
+    'url' => rtrim(env('CARE_URL', 'https://care.instituthijauindonesia.or.id'), '/'),
+],
+
 'ai_engine' => [
     'url' => rtrim((string) env('AI_ENGINE_URL', ''), '/'),
     'api_key' => (string) env('AI_ENGINE_API_KEY', ''),
