@@ -37,6 +37,7 @@ class ForumSyncService
                     'is_blocked' => (bool) ($user->is_blocked ?? false),
                     'role' => $u['role'] ?? $user->status ?? 'Peserta',
                     'managed_program_ids' => $u['managed_program_ids'] ?? [],
+                    'program_badges' => $u['program_badges'] ?? [],
                 ]);
         } catch (\Throwable $e) {
             Log::warning('Sinkronisasi akun ke Green Forum dilewati: ' . $e->getMessage(), [

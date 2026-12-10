@@ -51,6 +51,89 @@ class AuthController extends Controller
     }
 
     /**
+     * Ambil seluruh badge program & status alumni/peserta untuk sinkronisasi ke Green Forum.
+     */
+    public static function getForumProgramBadges(User $user): array
+    {
+        $badges = [];
+        $seenPrograms = [];
+
+        // 1. Cek alumni resmi (user_alumni approved)
+        if (\Illuminate\Support\Facades\Schema::hasTable('user_alumni')) {
+            $alumniRows = DB::table('user_alumni')
+                ->leftJoin('alumni_programs', 'user_alumni.alumni_program_id', '=', 'alumni_programs.id')
+                ->leftJoin('programs', 'alumni_programs.program_id', '=', 'programs.id')
+                ->where('user_alumni.user_id', $user->id)
+                ->where('user_alumni.verification_status', 'approved')
+                ->select(
+                    'programs.id as program_id',
+                    DB::raw('COALESCE(programs.name, alumni_programs.name) as program_name'),
+                    'programs.theme_color',
+                    'user_alumni.graduation_year'
+                )
+                ->get();
+
+            foreach ($alumniRows as $ar) {
+                if (empty($ar->program_name)) {
+                    continue;
+                }
+                $key = strtolower(trim($ar->program_name));
+                $seenPrograms[$key] = true;
+                $badges[] = [
+                    'program_id' => $ar->program_id ? (int) $ar->program_id : null,
+                    'program_name' => $ar->program_name,
+                    'theme_color' => \App\Support\ProgramTheme::sanitize($ar->theme_color ?? null),
+                    'role_label' => 'Alumni',
+                    'is_alumni' => true,
+                    'graduation_year' => $ar->graduation_year ? (string) $ar->graduation_year : null,
+                ];
+            }
+        }
+
+        // 2. Cek sertifikat piagam terbit (otomatis Alumni)
+        $piagamProgramIds = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('piagam_certificates')) {
+            $piagamProgramIds = DB::table('piagam_certificates')
+                ->join('registrations', 'piagam_certificates.participant_id', '=', 'registrations.id')
+                ->where('registrations.user_id', $user->id)
+                ->where('piagam_certificates.status', 'published')
+                ->pluck('piagam_certificates.program_id')
+                ->flip()
+                ->all();
+        }
+
+        // 3. Cek pendaftaran program (registrations)
+        $regRows = DB::table('registrations')
+            ->join('programs', 'registrations.program_id', '=', 'programs.id')
+            ->where('registrations.user_id', $user->id)
+            ->select('programs.id as program_id', 'programs.name as program_name', 'programs.theme_color', 'registrations.status')
+            ->get();
+
+        foreach ($regRows as $rr) {
+            $key = strtolower(trim($rr->program_name));
+            if (isset($seenPrograms[$key])) {
+                continue;
+            }
+            $seenPrograms[$key] = true;
+            $isAlumni = isset($piagamProgramIds[$rr->program_id]);
+            $roleLabel = $isAlumni
+                ? 'Alumni'
+                : ($rr->status === 'passed' ? 'Official Peserta' : 'Pendaftar');
+
+            $badges[] = [
+                'program_id' => (int) $rr->program_id,
+                'program_name' => $rr->program_name,
+                'theme_color' => \App\Support\ProgramTheme::sanitize($rr->theme_color ?? null),
+                'role_label' => $roleLabel,
+                'is_alumni' => $isAlumni,
+                'graduation_year' => null,
+            ];
+        }
+
+        return $badges;
+    }
+
+    /**
      * Petakan role Spatie di Portal Program ke role standar ekosistem (E-Learning & Alumni).
      */
     public static function resolveUserRole(User $user): string
@@ -168,6 +251,7 @@ class AuthController extends Controller
                 'is_verified' => $user->isVerifiedAccount(),
                 'is_profile_complete' => $profileCompletion['is_complete'],
                 'profile_completion' => $profileCompletion,
+                'program_badges' => self::getForumProgramBadges($user),
             ],
             'programs' => $myPrograms,
         ];
