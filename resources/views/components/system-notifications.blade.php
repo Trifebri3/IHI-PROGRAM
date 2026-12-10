@@ -187,6 +187,40 @@
 .ihi-toast-card.is-error .ihi-toast-progress { background: #e11d48; }
 .ihi-toast-card.is-warning .ihi-toast-progress { background: #f59e0b; }
 .ihi-toast-card.is-info .ihi-toast-progress { background: #0ea5e9; }
+
+@keyframes ihiIconFloat {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-5px) rotate(1.5deg); }
+}
+
+@keyframes ihiIconWiggle {
+    0% { transform: scale(1) rotate(0deg); }
+    25% { transform: scale(1.16) rotate(-7deg); }
+    55% { transform: scale(1.12) rotate(6deg); }
+    80% { transform: scale(1.05) rotate(-3deg); }
+    100% { transform: scale(1) rotate(0deg); }
+}
+
+.ihi-icon-interactive {
+    cursor: pointer;
+    animation: ihiIconFloat 4.2s ease-in-out infinite;
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.28s ease;
+    will-change: transform;
+}
+
+.ihi-icon-interactive:hover {
+    animation-play-state: paused;
+    transform: scale(1.12) rotate(-4deg) translateY(-2px);
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.14));
+}
+
+.ihi-icon-interactive:active {
+    transform: scale(0.92);
+}
+
+.ihi-icon-interactive.is-wiggling {
+    animation: ihiIconWiggle 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 1 !important;
+}
 </style>
 
 <div id="ihi-toast-stack" class="ihi-toast-stack" aria-live="polite" aria-atomic="true"></div>
@@ -399,5 +433,16 @@
             mountInitial();
         }
     }
+
+    document.addEventListener('click', function (e) {
+        const icon = e.target && e.target.closest ? e.target.closest('.ihi-icon-interactive') : null;
+        if (!icon) return;
+        icon.classList.remove('is-wiggling');
+        void icon.offsetWidth;
+        icon.classList.add('is-wiggling');
+        setTimeout(function () {
+            icon.classList.remove('is-wiggling');
+        }, 560);
+    });
 })();
 </script>
