@@ -198,6 +198,15 @@
 
                                             @if(($field['type'] ?? 'text') === 'file')
                                                 <input type="file" name="{{ $fieldName }}" data-survey-required="{{ $isRequired ? '1' : '0' }}" class="survey-input w-full p-2 border border-slate-200 rounded-xl text-xs bg-white text-slate-500" @if($isRequired && !($isRedeemOpen && $redeemMode === 'either')) required @endif>
+                                            @elseif(($field['type'] ?? 'text') === 'textarea')
+                                                <textarea name="{{ $fieldName }}" rows="3" data-survey-required="{{ $isRequired ? '1' : '0' }}" class="survey-input w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="Tuliskan jawaban Anda..." @if($isRequired && !($isRedeemOpen && $redeemMode === 'either')) required @endif>{{ old($fieldName) }}</textarea>
+                                            @elseif(($field['type'] ?? 'text') === 'select')
+                                                <select name="{{ $fieldName }}" data-survey-required="{{ $isRequired ? '1' : '0' }}" class="survey-input w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 bg-white focus:ring-1 focus:ring-emerald-500 outline-none" @if($isRequired && !($isRedeemOpen && $redeemMode === 'either')) required @endif>
+                                                    <option value="">-- Pilih Jawaban --</option>
+                                                    @foreach(($field['options'] ?? []) as $opt)
+                                                        <option value="{{ $opt }}" {{ old($fieldName) == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                                    @endforeach
+                                                </select>
                                             @elseif(($field['type'] ?? 'text') === 'number')
                                                 <input type="number" name="{{ $fieldName }}" value="{{ old($fieldName) }}" data-survey-required="{{ $isRequired ? '1' : '0' }}" class="survey-input w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-1 focus:ring-emerald-500 outline-none" placeholder="Masukkan angka..." @if($isRequired && !($isRedeemOpen && $redeemMode === 'either')) required @endif>
                                             @else

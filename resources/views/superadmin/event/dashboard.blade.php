@@ -502,42 +502,51 @@
                 </div>
             </div>
 
-            <!-- Kanan: Form Absensi & Evaluasi -->
-            <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 space-y-5">
+            <!-- Kanan: Form Angket / Survey Kepuasan & Evaluasi -->
+            @php
+                $formRoutePrefix = request()->routeIs('eventadmin.*') ? 'eventadmin' : 'superadmin';
+            @endphp
+            <div id="survey-builder-card" class="bg-white p-6 rounded-3xl shadow-sm border border-slate-200/80 space-y-5">
                 <div class="border-b border-slate-100 pb-3">
                     <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                        Form Absensi &amp; Evaluasi Acara
+                        Form Angket / Survey Kepuasan &amp; Evaluasi
                     </h3>
-                    <p class="text-xs text-slate-400 mt-1">Pertanyaan feedback atau evaluasi yang diisi peserta saat melakukan presensi kehadiran.</p>
+                    <p class="text-xs text-slate-400 mt-1">Pertanyaan angket kepuasan yang diisi peserta saat redeem sertifikat atau presensi mandiri. Jika kosong, sistem memakai form rating (1-5) &amp; saran standar.</p>
                 </div>
 
-                <form action="{{ route('superadmin.events.attendance_form.store', $event->id) }}" method="POST" class="p-4 bg-slate-50 border border-slate-200/70 rounded-2xl space-y-3">
+                <form action="{{ route($formRoutePrefix . '.events.attendance_form.store', $event->id) }}" method="POST" class="p-4 bg-slate-50 border border-slate-200/70 rounded-2xl space-y-3">
                     @csrf
                     <div>
-                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Pertanyaan Evaluasi</label>
-                        <input type="text" name="field_name" placeholder="Cth: Saran Materi / Rating Pemateri (1-5)" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white" required>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Pertanyaan Angket / Survey</label>
+                        <input type="text" name="field_name" placeholder="Cth: Bagaimana kepuasan Anda terhadap pemateri?" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white" required>
                     </div>
                     <div>
                         <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Tipe Input</label>
-                        <select name="field_type" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white font-semibold">
+                        <select name="field_type" onchange="document.getElementById('survey-options-wrap').classList.toggle('hidden', this.value !== 'select')" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white font-semibold">
                             <option value="text">Teks Singkat</option>
+                            <option value="textarea">Paragraf / Kesan &amp; Saran</option>
+                            <option value="select">Pilihan / Skala Kepuasan</option>
                             <option value="number">Angka / Rating</option>
                             <option value="file">Upload Bukti / File</option>
                         </select>
+                    </div>
+                    <div id="survey-options-wrap" class="hidden">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Opsi Pilihan (Pisahkan dengan koma)</label>
+                        <input type="text" name="field_options" placeholder="Cth: Sangat Puas, Puas, Cukup, Kurang Puas" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs bg-white">
                     </div>
                     <div class="flex justify-between items-center pt-1">
                         <label class="flex items-center text-xs text-slate-600 font-bold cursor-pointer">
                             <input type="checkbox" name="is_required" value="1" class="rounded text-amber-600 mr-1.5" checked> Wajib Diisi
                         </label>
                         <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs px-4 py-2 rounded-xl transition cursor-pointer">
-                            + Tambah Kolom Absen
+                            + Tambah Pertanyaan Survey
                         </button>
                     </div>
                 </form>
 
                 <div class="space-y-2">
-                    <span class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Daftar Kolom Evaluasi Aktif ({{ count($event->attendance_form_schema ?? []) }})</span>
+                    <span class="block text-[10px] font-black uppercase tracking-wider text-slate-400">Daftar Pertanyaan Survey Aktif ({{ count($event->attendance_form_schema ?? []) }})</span>
                     @forelse($event->attendance_form_schema ?? [] as $index => $sch)
                         <div class="p-3 bg-white rounded-xl border border-slate-200/80 flex justify-between items-center">
                             <div class="text-xs font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
@@ -547,14 +556,14 @@
                                     <span class="text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">Wajib</span>
                                 @endif
                             </div>
-                            <form action="{{ route('superadmin.events.attendance_form.delete', [$event->id, $index]) }}" method="POST">
+                            <form action="{{ route($formRoutePrefix . '.events.attendance_form.delete', [$event->id, $index]) }}" method="POST">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="text-rose-500 hover:text-rose-700 font-bold text-[11px] px-2 py-1 rounded-lg hover:bg-rose-50 cursor-pointer">Hapus</button>
                             </form>
                         </div>
                     @empty
-                        <p class="text-xs text-slate-400 italic text-center py-6 bg-slate-50 rounded-xl border border-dashed">Belum ada pertanyaan evaluasi tambahan.</p>
+                        <p class="text-xs text-slate-400 italic text-center py-6 bg-slate-50 rounded-xl border border-dashed">Belum ada pertanyaan kustom (otomatis memakai Rating 1-5 &amp; Kesan/Saran standar).</p>
                     @endforelse
                 </div>
             </div>
@@ -703,6 +712,9 @@
                     </div>
                     <button type="submit" class="w-full py-2 bg-slate-800 hover:bg-black text-white font-bold text-[11px] rounded-xl uppercase tracking-wider cursor-pointer">
                         Simpan Syarat Redeem
+                    </button>
+                    <button type="button" onclick="document.querySelector('[data-evt-tab=formulir]')?.click(); setTimeout(() => document.getElementById('survey-builder-card')?.scrollIntoView({behavior:'smooth'}), 100);" class="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] rounded-xl cursor-pointer">
+                        Atur Pertanyaan Angket / Survey Kepuasan ({{ count($event->attendance_form_schema ?? []) }})
                     </button>
                 </form>
 

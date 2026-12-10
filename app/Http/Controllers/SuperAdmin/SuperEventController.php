@@ -410,18 +410,29 @@ public function uploadCertificateTemplate(Request $request, $id)
 
 public function storeAttendanceFormSchema(Request $request, $id)
 {
-    $request->validate(['field_name' => 'required|string|max:100', 'field_type' => 'required|in:text,number,file']);
+    $request->validate([
+        'field_name' => 'required|string|max:150',
+        'field_type' => 'required|in:text,textarea,number,select,file',
+        'field_options' => 'nullable|string|max:500',
+    ]);
     $event = Event::findOrFail($id);
+    $this->authorizeEventAccess($event);
+
+    $options = [];
+    if ($request->field_type === 'select' && $request->filled('field_options')) {
+        $options = array_values(array_filter(array_map('trim', explode(',', (string) $request->field_options))));
+    }
 
     $schema = $event->attendance_form_schema ?? [];
     $schema[] = [
         'name' => trim($request->field_name),
         'type' => $request->field_type,
+        'options' => $options,
         'required' => $request->has('is_required')
     ];
 
     $event->update(['attendance_form_schema' => $schema]);
-    return redirect()->route('superadmin.events.dashboard', $id)->with('success', 'Atribut Formulir Absensi sukses dipasang!');
+    return redirect()->back()->with('success', 'Pertanyaan Angket / Survey Kepuasan berhasil ditambahkan!');
 }
 
 public function deleteAttendanceFormSchema($id, $index)
