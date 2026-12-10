@@ -77,6 +77,16 @@ Route::prefix('v1')->group(function () {
     Route::get('/events/{event}/availability', [\App\Http\Controllers\Api\EventTicketApiController::class, 'availability']);
     Route::post('/events/{event}/sync', [\App\Http\Controllers\Api\EventTicketApiController::class, 'syncAvailability']);
     Route::post('/events/payment-webhook', [\App\Http\Controllers\Api\EventTicketApiController::class, 'paymentWebhook']);
+
+    // Intelligent Data Analytics Engine API (Sanctum + Super Admin)
+    Route::middleware('auth:sanctum')->prefix('analytics')->group(function () {
+        Route::get('/overview', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'overview']);
+        Route::get('/sentiment', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'sentiment']);
+        Route::get('/trends', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'trends']);
+        Route::get('/clusters', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'clusters']);
+        Route::get('/users-metadata', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'usersMetadata']);
+        Route::post('/run-etl', [\App\Http\Controllers\Api\IntelligentAnalyticsApiController::class, 'runEtl']);
+    });
 });
 
 

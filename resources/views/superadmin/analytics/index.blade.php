@@ -1,0 +1,475 @@
+@extends('superadmin.layouts.app')
+
+@section('title', 'Engine Analisis & Data Science (AI/ML)')
+
+@section('content')
+@php
+    $overview = $snapshot->overview_metrics ?? [];
+    $sentiment = $snapshot->sentiment_analysis ?? [];
+    $trends = $snapshot->trend_classification ?? [];
+    $clusters = $snapshot->participation_clusters ?? [];
+    $insights = $snapshot->decision_insights ?? [];
+    $sources = $snapshot->sources_summary ?? [];
+@endphp
+
+<div class="space-y-6" x-data="{ activeTab: 'overview', showApiDocs: false }">
+
+    <!-- Header & ETL Pipeline Controls -->
+    <div class="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-extrabold border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    ETL Pipeline {{ $snapshot->pipeline_version }}
+                </span>
+                <span class="text-xs text-slate-400 font-semibold">
+                    Snapshot #{{ $snapshot->id }} &bull; {{ $snapshot->execution_time_ms }} ms &bull; Sumber Forum: {{ ($sources['forum_source'] ?? 'local_db') === 'forum_api' ? 'Green Forum Live API' : 'Database Portal' }}
+                </span>
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Engine Analisis &amp; Pemrosesan Data Cerdas</h1>
+            <p class="text-sm text-slate-500">Data Science, NLP Sentimen Isu Hijau, Klasifikasi Tren, Klasterisasi Partisipasi Publik, dan Metadata Lengkap Pengguna.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" @click="showApiDocs = !showApiDocs" class="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer inline-flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>
+                RESTful API
+            </button>
+
+            <a href="{{ route('superadmin.analytics.export-metadata', ['mask_pii' => $maskPii ? 1 : 0]) }}" class="px-4 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-800 transition inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                Export CSV Metadata
+            </a>
+
+            <form action="{{ route('superadmin.analytics.run-etl') }}" method="POST">
+                @csrf
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer inline-flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                    Jalankan ETL &amp; Model ML
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- RESTful API Contract Panel -->
+    <div x-show="showApiDocs" style="display:none;" class="bg-slate-900 text-slate-100 rounded-3xl p-6 space-y-4 border border-slate-800">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-sm font-black text-emerald-400 uppercase tracking-wider">Endpoint RESTful API Engine Analitik (Sanctum Auth)</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Terproteksi autentikasi Bearer Sanctum khusus Super Admin dengan metrik latensi &amp; masking PII opsional.</p>
+            </div>
+            <button type="button" @click="showApiDocs = false" class="text-xs font-bold text-slate-400 hover:text-white cursor-pointer">Tutup</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs font-mono">
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/overview</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/sentiment</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/trends</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/clusters</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-emerald-400 font-bold">GET</span> /api/v1/analytics/users-metadata?mask_pii=1</div>
+            <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700"><span class="text-amber-400 font-bold">POST</span> /api/v1/analytics/run-etl</div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 w-fit">
+        <button type="button" @click="activeTab = 'overview'" :class="activeTab === 'overview' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Ringkasan &amp; Tren</button>
+        <button type="button" @click="activeTab = 'sentiment'" :class="activeTab === 'sentiment' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">NLP Sentimen &amp; Topik</button>
+        <button type="button" @click="activeTab = 'clusters'" :class="activeTab === 'clusters' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Klasterisasi &amp; Geografis</button>
+        <button type="button" @click="activeTab = 'metadata'" :class="activeTab === 'metadata' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Metadata Lengkap User</button>
+    </div>
+
+    <!-- KPI Grid -->
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Total Akun</div>
+            <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($overview['total_users'] ?? 0) }}</div>
+            <div class="text-[11px] text-emerald-700 font-semibold mt-1">Engagement avg: {{ $overview['avg_engagement_score'] ?? 0 }}</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Pendaftar Program</div>
+            <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($overview['total_registrations'] ?? 0) }}</div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-1">Diterima: {{ $overview['acceptance_rate_pct'] ?? 0 }}%</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Alumni Terverifikasi</div>
+            <div class="text-2xl font-black text-emerald-700 mt-1">{{ number_format($overview['total_alumni_verified'] ?? 0) }}</div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $overview['total_programs'] ?? 0 }} Master Program</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Interaksi Forum</div>
+            <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($overview['forum_interactions'] ?? 0) }}</div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $sources['nlp_corpus_size'] ?? 0 }} teks dianalisis NLP</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Sentimen Positif</div>
+            <div class="text-2xl font-black text-emerald-600 mt-1">{{ $sentiment['distribution']['positive_pct'] ?? 0 }}%</div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-1">Skor NLP: {{ $sentiment['average_score'] ?? 0 }}</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Partisipasi Event</div>
+            <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($overview['total_event_registrations'] ?? 0) }}</div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $overview['total_events'] ?? 0 }} Event aktif</div>
+        </div>
+    </div>
+
+    <!-- TAB 1: OVERVIEW & TRENDS -->
+    <div x-show="activeTab === 'overview'" class="space-y-6">
+        <!-- Decision Support Insights -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-black text-slate-900">Rekomendasi Keputusan Berbasis AI &amp; Pola Data</h2>
+                    <p class="text-xs text-slate-500">Sintesis otomatis dari tren Green Forum, konversi pendaftar program, sentimen, dan sebaran wilayah.</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @forelse($insights as $insight)
+                    @php
+                        $badgeColor = match($insight['priority'] ?? 'info') {
+                            'high' => 'bg-rose-50 text-rose-700 border-rose-200',
+                            'medium' => 'bg-amber-50 text-amber-700 border-amber-200',
+                            default => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                        };
+                    @endphp
+                    <div class="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border {{ $badgeColor }}">
+                                {{ $insight['category'] ?? 'Insight' }}
+                            </span>
+                            <span class="text-[11px] font-bold text-slate-500">{{ $insight['metric'] ?? '' }}</span>
+                        </div>
+                        <h3 class="text-sm font-black text-slate-900">{{ $insight['title'] ?? '' }}</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">{{ $insight['recommendation'] ?? '' }}</p>
+                    </div>
+                @empty
+                    <div class="col-span-2 text-xs text-slate-400">Belum ada rekomendasi. Jalankan ETL untuk menghasilkan insight.</div>
+                @endforelse
+            </div>
+        </div>
+
+        <!-- Monthly Trend Chart & ETL History -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Tren Pertumbuhan Ekosistem (6 Bulan Terakhir)</h2>
+                <p class="text-xs text-slate-500 mb-4">Perbandingan Pendaftar Program, Aktivitas Green Forum, dan Pendaftar Event.</p>
+                <div class="h-72">
+                    <canvas id="monthlyTrendChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+                <h2 class="text-base font-black text-slate-900">Riwayat Eksekusi ETL</h2>
+                <div class="space-y-2.5">
+                    @foreach($recentSnapshots as $snap)
+                        <div class="p-3 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs">
+                            <div>
+                                <div class="font-bold text-slate-800">Snapshot #{{ $snap->id }}</div>
+                                <div class="text-[11px] text-slate-400">{{ optional($snap->created_at)->format('d M Y H:i') }}</div>
+                            </div>
+                            <div class="text-right">
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">{{ $snap->execution_time_ms }} ms</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: SENTIMENT & TOPIC CLASSIFICATION -->
+    <div x-show="activeTab === 'sentiment'" style="display:none;" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Distribusi Sentimen NLP Isu Hijau</h2>
+                <p class="text-xs text-slate-500 mb-4">Analisis leksikon + negasi pada postingan forum, komentar, dan motivasi pendaftar.</p>
+                <div class="h-64">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Klasifikasi Tren Topik Lingkungan</h2>
+                <p class="text-xs text-slate-500 mb-4">Pemetaan otomatis ke 8 taksonomi utama isu ekologi &amp; sosial.</p>
+                <div class="h-64">
+                    <canvas id="topicChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+                <h2 class="text-base font-black text-slate-900">Tagar &amp; Kata Kunci Populer</h2>
+                <div class="space-y-3">
+                    <div>
+                        <div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Hashtag Trending</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            @forelse($trends['trending_hashtags'] ?? [] as $ht)
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">{{ $ht['tag'] }} ({{ $ht['count'] }})</span>
+                            @empty
+                                <span class="text-xs text-slate-400">Belum ada hashtag terdeteksi.</span>
+                            @endforelse
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Kata Kunci Dominan</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            @forelse($trends['top_keywords'] ?? [] as $kw)
+                                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">{{ $kw['keyword'] }} ({{ $kw['count'] }})</span>
+                            @empty
+                                <span class="text-xs text-slate-400">Belum ada kata kunci.</span>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+                <h2 class="text-base font-black text-slate-900">Sampel Hasil Klasifikasi &amp; Skor Sentimen NLP</h2>
+                <div class="divide-y divide-slate-100">
+                    @forelse($sentiment['samples'] ?? [] as $sample)
+                        <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 text-[11px] font-bold text-slate-400">
+                                    <span class="uppercase">{{ str_replace('_', ' ', $sample['source']) }}</span>
+                                    <span>&bull;</span>
+                                    <span class="text-slate-600">{{ $sample['author'] }}</span>
+                                    <span>&bull;</span>
+                                    <span class="text-emerald-700">{{ $sample['topic'] }}</span>
+                                </div>
+                                <p class="text-xs text-slate-700 mt-1">{{ $sample['excerpt'] }}</p>
+                            </div>
+                            <div class="shrink-0 flex items-center gap-2">
+                                @php
+                                    $sBadge = match($sample['sentiment']) {
+                                        'positive' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                        'negative' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                        default => 'bg-slate-100 text-slate-600 border-slate-200',
+                                    };
+                                @endphp
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border {{ $sBadge }}">
+                                    {{ ucfirst($sample['sentiment']) }} ({{ $sample['score'] }})
+                                </span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-400 py-4">Belum ada teks untuk dianalisis.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: CLUSTERS & GEO -->
+    <div x-show="activeTab === 'clusters'" style="display:none;" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
+                <h2 class="text-base font-black text-slate-900 mb-1">Klasterisasi Partisipasi Publik</h2>
+                <p class="text-xs text-slate-500 mb-4">Segmentasi pengguna berdasarkan skor engagement program, event, alumni, dan forum.</p>
+                <div class="h-64">
+                    <canvas id="clusterChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-3">
+                <h2 class="text-base font-black text-slate-900">Definisi &amp; Populasi Klaster</h2>
+                @foreach($clusters['clusters'] ?? [] as $cl)
+                    <div class="p-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-sm font-black text-slate-900">{{ $cl['label'] }}</div>
+                            <div class="text-xs text-slate-500">{{ $cl['description'] }}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-lg font-black text-emerald-700">{{ number_format($cl['count']) }}</div>
+                            <div class="text-[11px] font-bold text-slate-400">{{ $cl['pct'] }}%</div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+            <h2 class="text-base font-black text-slate-900">Analisis Sebaran Wilayah &amp; Konversi Provinsi</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
+                            <th class="py-2.5 pr-4">Provinsi</th>
+                            <th class="py-2.5 px-4">Total Pengguna</th>
+                            <th class="py-2.5 px-4">Diterima / Alumni</th>
+                            <th class="py-2.5 px-4">Aktif Green Forum</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse($clusters['top_provinces'] ?? [] as $prov)
+                            <tr>
+                                <td class="py-2.5 pr-4 font-bold text-slate-800">{{ $prov['province'] }}</td>
+                                <td class="py-2.5 px-4 font-semibold text-slate-700">{{ $prov['users'] }}</td>
+                                <td class="py-2.5 px-4 font-semibold text-emerald-700">{{ $prov['accepted'] }}</td>
+                                <td class="py-2.5 px-4 font-semibold text-sky-700">{{ $prov['forum_active'] }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="py-4 text-center text-slate-400">Belum ada data provinsi terverifikasi.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: USER METADATA EXPLORER -->
+    <div x-show="activeTab === 'metadata' || {{ request()->hasAny(['q', 'cluster', 'province', 'page', 'mask_pii']) ? 'true' : 'false' }}" class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-base font-black text-slate-900">Eksplorasi Metadata Lengkap Pengguna</h2>
+                <p class="text-xs text-slate-500">Identifikasi profil partisipan, riwayat program, alumni, aktivitas Green Forum, dan skor ML.</p>
+            </div>
+            <form method="GET" action="{{ route('superadmin.analytics.index') }}" class="flex flex-wrap items-center gap-2">
+                <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari nama / email..." class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-emerald-500 focus:border-emerald-500">
+                <select name="cluster" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option value="">Semua Klaster</option>
+                    <option value="eco_champion" @selected(request('cluster') === 'eco_champion')>Eco-Champion</option>
+                    <option value="active_learner" @selected(request('cluster') === 'active_learner')>Active Learner</option>
+                    <option value="rising_contributor" @selected(request('cluster') === 'rising_contributor')>Rising Contributor</option>
+                    <option value="passive_observer" @selected(request('cluster') === 'passive_observer')>Passive / At-Risk</option>
+                </select>
+                <select name="province" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <option value="">Semua Provinsi</option>
+                    @foreach($provinces as $prov)
+                        <option value="{{ $prov }}" @selected(request('province') === $prov)>{{ $prov }}</option>
+                    @endforeach
+                </select>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 px-2">
+                    <input type="checkbox" name="mask_pii" value="1" @checked($maskPii) class="rounded text-emerald-600">
+                    Samarkan PII
+                </label>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Filter</button>
+            </form>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
+                        <th class="py-3 pr-3">Pengguna</th>
+                        <th class="py-3 px-3">Klaster &amp; Skor</th>
+                        <th class="py-3 px-3">Topik &amp; Sentimen</th>
+                        <th class="py-3 px-3">Program &amp; Alumni</th>
+                        <th class="py-3 px-3">Green Forum</th>
+                        <th class="py-3 pl-3">Wilayah &amp; Instansi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse($profiles as $prof)
+                        @php
+                            $uName = $prof->user?->name ?? ('User #' . $prof->user_id);
+                            $uEmail = $prof->user?->email ?? '';
+                            if ($maskPii) {
+                                $uName = \Illuminate\Support\Str::mask($uName, '*', 2, max(1, mb_strlen($uName) - 3));
+                                $uEmail = $uEmail !== '' ? \Illuminate\Support\Str::mask($uEmail, '*', 2, max(1, strpos($uEmail, '@') ?: 4)) : '';
+                            }
+                            $meta = $prof->metadata_json ?? [];
+                        @endphp
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-3 pr-3">
+                                <div class="font-bold text-slate-900">{{ $uName }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $uEmail }}</div>
+                                <div class="text-[10px] font-semibold text-slate-500 mt-0.5">Role: {{ $meta['account_status'] ?? 'Peserta' }}</div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-[10px] border border-emerald-200 uppercase">{{ str_replace('_', ' ', $prof->cluster_label) }}</span>
+                                <div class="text-xs font-black text-slate-800 mt-1">Skor: {{ $prof->engagement_score }}</div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <div class="font-semibold text-slate-700">{{ $prof->primary_topic ?? 'Belum terklasifikasi' }}</div>
+                                <div class="text-[11px] text-slate-400">Sentimen: {{ $prof->sentiment_avg }}</div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <div class="font-semibold text-slate-800">{{ $prof->programs_count }} Daftar ({{ $prof->accepted_programs_count }} Diterima)</div>
+                                <div class="text-[11px] text-emerald-700 font-semibold">Alumni: {{ $prof->alumni_count }} &bull; Event: {{ $prof->events_count }}</div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <div class="font-semibold text-slate-800">{{ $prof->forum_posts_count }} Post &bull; {{ $prof->forum_comments_count }} Komen</div>
+                                <div class="text-[11px] text-slate-400">{{ $prof->forum_reactions_count }} Reaksi</div>
+                            </td>
+                            <td class="py-3 pl-3">
+                                <div class="font-semibold text-slate-700">{{ $prof->province ?? '-' }}{{ $prof->city ? ', ' . $prof->city : '' }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $meta['institution'] ?? '-' }}</div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="py-6 text-center text-slate-400">Tidak ada metadata pengguna yang cocok dengan filter.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pt-2">
+            {{ $profiles->links() }}
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const monthly = @json($trends['monthly_series'] ?? []);
+    const sentimentDist = @json($sentiment['distribution'] ?? []);
+    const topics = @json($trends['topics'] ?? []);
+    const clusters = @json($clusters['clusters'] ?? []);
+
+    if (document.getElementById('monthlyTrendChart')) {
+        new Chart(document.getElementById('monthlyTrendChart'), {
+            type: 'line',
+            data: {
+                labels: monthly.map(m => m.month),
+                datasets: [
+                    { label: 'Pendaftar Program', data: monthly.map(m => m.registrations), borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.12)', tension: 0.35, fill: true },
+                    { label: 'Post Green Forum', data: monthly.map(m => m.forum_posts), borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.08)', tension: 0.35, fill: true },
+                    { label: 'Pendaftar Event', data: monthly.map(m => m.event_registrations), borderColor: '#d97706', backgroundColor: 'rgba(217,119,6,0.08)', tension: 0.35, fill: false }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    if (document.getElementById('sentimentChart')) {
+        new Chart(document.getElementById('sentimentChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Positif', 'Netral', 'Negatif'],
+                datasets: [{
+                    data: [sentimentDist.positive || 0, sentimentDist.neutral || 0, sentimentDist.negative || 0],
+                    backgroundColor: ['#10b981', '#94a3b8', '#f43f5e']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    if (document.getElementById('topicChart')) {
+        new Chart(document.getElementById('topicChart'), {
+            type: 'bar',
+            data: {
+                labels: topics.map(t => t.topic),
+                datasets: [{ label: 'Jumlah Kontribusi', data: topics.map(t => t.count), backgroundColor: '#059669', borderRadius: 8 }]
+            },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+    }
+
+    if (document.getElementById('clusterChart')) {
+        new Chart(document.getElementById('clusterChart'), {
+            type: 'doughnut',
+            data: {
+                labels: clusters.map(c => c.label),
+                datasets: [{
+                    data: clusters.map(c => c.count),
+                    backgroundColor: ['#059669', '#0284c7', '#f59e0b', '#cbd5e1']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+@endsection

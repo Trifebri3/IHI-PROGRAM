@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SuperAdmin\BiodataController;
 use App\Http\Controllers\SuperAdmin\SuperAnnouncementController;
 use App\Http\Controllers\SuperAdmin\SuperEventController;
+use App\Http\Controllers\SuperAdmin\AnalyticsEngineController;
 use App\Http\Controllers\AdminProgram\ProgramWorkspaceController;
 use App\Http\Controllers\AdminProgram\WorkspaceMonitorController;
 use App\Http\Controllers\AdminProgram\ParticipantProfileController;
@@ -356,6 +357,12 @@ Route::prefix('superadmin')
         Route::post('/events/{id}/certificate/bulk-share', [SuperEventController::class, 'bulkShareCertificates'])->name('events.certificate.bulk_share');
         Route::post('/events/{id}/invitations/send', [SuperEventController::class, 'sendInvitations'])->name('events.invitations.send');
         Route::post('/events/{id}/registrations/{registrationId}/send-invitation', [SuperEventController::class, 'sendInvitationOne'])->name('events.invitations.send_one');
+
+        // Engine Analisis & Pemrosesan Data Cerdas (AI/ML & Data Science)
+        Route::get('/analytics-engine', [AnalyticsEngineController::class, 'index'])->name('analytics.index');
+        Route::post('/analytics-engine/run-etl', [AnalyticsEngineController::class, 'runEtl'])->name('analytics.run-etl');
+        Route::get('/analytics-engine/api', [AnalyticsEngineController::class, 'apiSummary'])->name('analytics.api');
+        Route::get('/analytics-engine/export-metadata', [AnalyticsEngineController::class, 'exportMetadata'])->name('analytics.export-metadata');
 
 
 
