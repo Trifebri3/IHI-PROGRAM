@@ -24,12 +24,10 @@ class AlumniApiController extends Controller
 
         $hasCertificate = AlumniCertificate::where('user_id', $user->id)->exists();
 
-        $hasPassedPiagam = \Illuminate\Support\Facades\DB::table('registrations')
-            ->where('user_id', $user->id)
-            ->where('status', 'passed')
-            ->exists();
+        $hasPiagam = class_exists(\App\Models\PiagamCertificate::class)
+            && \App\Models\PiagamCertificate::whereHas('registration', fn ($q) => $q->where('user_id', $user->id))->exists();
 
-        $isVerifiedAlumni = $hasApprovedAlumni || $hasCertificate || $hasPassedPiagam;
+        $isVerifiedAlumni = $hasApprovedAlumni || $hasCertificate || $hasPiagam;
 
         return response()->json([
             'success' => true,
@@ -42,7 +40,7 @@ class AlumniApiController extends Controller
                 'roles' => $user->getRoleNames()->values()->all(),
                 'managed_program_ids' => AuthController::getManagedProgramIds($user),
                 'status' => $user->status,
-                'has_piagam' => $hasCertificate || $hasPassedPiagam,
+                'has_piagam' => $hasCertificate || $hasPiagam,
                 'is_verified_alumni' => $isVerifiedAlumni,
                 'alumni_profile' => $user->alumniProfile ? [
                     'alumni_number' => $user->alumniProfile->alumni_number,
@@ -129,15 +127,21 @@ class AlumniApiController extends Controller
             ], 403);
         }
 
+        // Pastikan semua pemilik Piagam resmi tersinkron menjadi UserAlumni terlebih dahulu
+        app(\App\Services\AlumniService::class)->syncFromPiagamCertificates(null);
+
         $approvedUserIds = UserAlumni::where('verification_status', 'approved')->pluck('user_id');
         $certUserIds = AlumniCertificate::pluck('user_id');
-        $passedUserIds = \Illuminate\Support\Facades\DB::table('registrations')
-            ->where('status', 'passed')
-            ->pluck('user_id');
+        $piagamUserIds = class_exists(\App\Models\PiagamCertificate::class)
+            ? \App\Models\PiagamCertificate::with('registration:id,user_id')
+                ->get()
+                ->pluck('registration.user_id')
+                ->filter()
+            : collect();
 
         $allUserIds = $approvedUserIds
             ->merge($certUserIds)
-            ->merge($passedUserIds)
+            ->merge($piagamUserIds)
             ->filter()
             ->unique()
             ->values();
@@ -153,13 +157,14 @@ class AlumniApiController extends Controller
             ->get()
             ->groupBy('user_id');
 
-        $passedRegsByUser = \App\Models\Registration::with('program')
-            ->whereIn('user_id', $allUserIds)
-            ->where('status', 'passed')
-            ->get()
-            ->groupBy('user_id');
+        $piagamsByUser = class_exists(\App\Models\PiagamCertificate::class)
+            ? \App\Models\PiagamCertificate::with(['registration:id,user_id,batch', 'program'])
+                ->whereHas('registration', fn ($q) => $q->whereIn('user_id', $allUserIds))
+                ->get()
+                ->groupBy(fn ($p) => $p->registration?->user_id)
+            : collect();
 
-        $items = $users->map(function ($user) use ($userAlumniByUser, $passedRegsByUser) {
+        $items = $users->map(function ($user) use ($userAlumniByUser, $piagamsByUser) {
             $programs = [];
             foreach ($userAlumniByUser->get($user->id, collect()) as $ua) {
                 $progName = $ua->alumniProgram?->program?->name ?? $ua->alumniProgram?->name;
@@ -171,13 +176,13 @@ class AlumniApiController extends Controller
                     ];
                 }
             }
-            foreach ($passedRegsByUser->get($user->id, collect()) as $reg) {
-                $progName = $reg->program?->name;
+            foreach ($piagamsByUser->get($user->id, collect()) as $piagam) {
+                $progName = $piagam->program?->name;
                 if ($progName && ! isset($programs[$progName])) {
                     $programs[$progName] = [
-                        'program_id' => $reg->program_id,
+                        'program_id' => $piagam->program_id,
                         'program_name' => $progName,
-                        'batch' => (string) ($reg->batch ?? ''),
+                        'batch' => (string) ($piagam->registration?->batch ?? ''),
                     ];
                 }
             }
