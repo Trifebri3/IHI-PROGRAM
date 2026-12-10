@@ -110,36 +110,45 @@ class IntelligentAnalyticsService
         ]);
     }
 
+    private function selectExisting(string $table, array $columns): array
+    {
+        $available = Schema::getColumnListing($table);
+        $filtered = array_values(array_intersect($columns, $available));
+        return count($filtered) > 0 ? $filtered : ['id'];
+    }
+
     /**
      * Extract data from Portal tables + Green Forum (API with local DB fallback).
      */
     public function extractAllSources(): array
     {
         $users = User::query()
-            ->select(['id', 'name', 'email', 'status', 'is_blocked', 'is_forum_restricted', 'email_verified_at', 'created_at'])
+            ->select($this->selectExisting('users', ['id', 'name', 'email', 'status', 'is_blocked', 'is_forum_restricted', 'email_verified_at', 'created_at']))
             ->get();
 
         $verifications = Schema::hasTable('account_verifications')
             ? AccountVerification::query()->get()->keyBy('user_id')
             : collect();
 
-        $programs = Program::query()->select(['id', 'name', 'slug', 'status', 'quota', 'start_date', 'end_date', 'created_at'])->get();
+        $programs = Program::query()
+            ->select($this->selectExisting('programs', ['id', 'name', 'slug', 'status', 'quota', 'start_date', 'end_date', 'created_at']))
+            ->get();
         $programMap = $programs->keyBy('id');
 
         $registrations = Registration::query()
-            ->select(['id', 'user_id', 'program_id', 'status', 'motivation', 'batch', 'location', 'region', 'participant_status', 'tags', 'created_at'])
+            ->select($this->selectExisting('registrations', ['id', 'user_id', 'program_id', 'status', 'motivation', 'batch', 'location', 'region', 'participant_status', 'tags', 'created_at']))
             ->get();
 
         $events = Schema::hasTable('events')
-            ? Event::query()->select(['id', 'title', 'category', 'mode', 'status', 'quota', 'start_date'])->get()
+            ? Event::query()->select($this->selectExisting('events', ['id', 'title', 'event_category', 'event_mode', 'status', 'quota', 'event_date']))->get()
             : collect();
 
         $eventRegistrations = Schema::hasTable('event_registrations')
-            ? EventRegistration::query()->select(['id', 'event_id', 'user_id', 'status', 'checked_in_at', 'payment_status', 'created_at'])->get()
+            ? EventRegistration::query()->select($this->selectExisting('event_registrations', ['id', 'event_id', 'user_id', 'status', 'checked_in_at', 'payment_status', 'created_at']))->get()
             : collect();
 
         $userAlumni = Schema::hasTable('user_alumni')
-            ? UserAlumni::query()->select(['id', 'user_id', 'alumni_program_id', 'verification_status', 'created_at'])->get()
+            ? UserAlumni::query()->select($this->selectExisting('user_alumni', ['id', 'user_id', 'alumni_program_id', 'verification_status', 'created_at']))->get()
             : collect();
 
         $auditLogs = Schema::hasTable('audit_logs')
@@ -594,7 +603,7 @@ class IntelligentAnalyticsService
 
             $acceptedCount = $uRegs->filter(fn ($r) => in_array(Str::lower((string) $r->status), ['passed', 'accepted', 'diterima', 'lulus', 'graduated'], true))->count();
             $approvedAlumniCount = $uAlumni->filter(fn ($a) => $a->verification_status === 'approved')->count();
-            $attendedEventsCount = $uEvents->filter(fn ($e) => !is_null($e->checked_in_at))->count();
+            $attendedEventsCount = $uEvents->filter(fn ($e) => !is_null($e->checked_in_at ?? null))->count();
 
             $postsCount = $uPosts->count();
             $commentsCount = $uComments->count();
