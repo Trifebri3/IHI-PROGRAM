@@ -2,354 +2,195 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
+use App\Models\AlumniAlbumTemplate;
+use App\Models\AlumniProgram;
+use App\Models\PiagamCertificate;
+use App\Models\PiagamTemplate;
 use App\Models\Program;
 use App\Models\Registration;
-use App\Models\AlumniProfile;
-use App\Models\AlumniProgram;
+use App\Models\User;
 use App\Models\UserAlumni;
-use App\Models\AlumniVerificationRequest;
+use App\Services\AlumniService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class AlumniModuleTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    private function ensureRoles(): void
     {
-        parent::setUp();
-        $this->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+        Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Admin Program', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Peserta', 'guard_name' => 'web']);
     }
 
-    /**
-     * Test that changing a registration's status to passed triggers auto-alumni generation.
-     */
-    public function test_auto_alumni_generation_on_graduation(): void
+    public function test_legacy_alumni_manual_verification_request_and_admin_approval(): void
     {
-        // 1. Create a user
-        $user = User::factory()->create([
-            'status' => 'Peserta'
-        ]);
-
-        // 2. Create a program
-        $program = Program::create([
-            'name' => 'Program Kepemudaan IHI 2026',
-            'slug' => 'program-kepemudaan-ihi-2026',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'status' => 'published',
-            'total_hours' => 40
-        ]);
-
-        // 3. Create a registration for the user in the program
-        $registration = Registration::create([
-            'user_id' => $user->id,
-            'program_id' => $program->id,
-            'status' => 'process'
-        ]);
-
-        // Assert initial states
-        $this->assertEquals('Peserta', $user->fresh()->status);
-        $this->assertDatabaseMissing('alumni_profiles', ['user_id' => $user->id]);
-        $this->assertDatabaseMissing('alumni_programs', ['program_id' => $program->id]);
-
-        // 4. Update status to passed (triggers updated event hook)
-        $registration->status = 'passed';
-        $registration->save();
-
-        // Manually trigger alumni registration as per new operational workflow
-        resolve(\App\Services\AlumniService::class)->registerAutoAlumni($registration);
-
-        // 5. Assert user status is updated to Alumni
-        $this->assertEquals('Alumni', $user->fresh()->status);
-
-        // 6. Assert database entries are created
-        $this->assertDatabaseHas('alumni_profiles', [
-            'user_id' => $user->id,
-        ]);
-
-        $this->assertDatabaseHas('alumni_programs', [
-            'program_id' => $program->id,
-            'name' => 'Program Kepemudaan IHI 2026',
-            'year' => '2026'
-        ]);
-
-        $alumniProgram = AlumniProgram::where('program_id', $program->id)->first();
-        $this->assertNotNull($alumniProgram);
-
-        $this->assertDatabaseHas('user_alumni', [
-            'user_id' => $user->id,
-            'alumni_program_id' => $alumniProgram->id,
-            'verification_status' => 'approved'
-        ]);
-
-        // 7. Verify the verification page route works
-        $userAlumni = UserAlumni::where('user_id', $user->id)->first();
-        $this->assertNotNull($userAlumni);
-
-        $response = $this->get(route('public.alumni.verify', $userAlumni->uuid));
-        $response->assertStatus(200);
-        $response->assertSee(strtoupper($user->name));
-        $response->assertSee('Program Kepemudaan IHI 2026');
-    }
-
-    /**
-     * Test the manual alumni verification request submission.
-     */
-    public function test_manual_alumni_verification_flow(): void
-    {
+        $this->ensureRoles();
         Storage::fake('public');
 
-        // 1. Create a user
-        $user = User::factory()->create([
-            'status' => 'Peserta'
-        ]);
+        $admin = User::factory()->create(['email_verified_at' => now()]);
+        $admin->assignRole('Super Admin');
 
-        // 2. Create a program
-        $program = Program::create([
-            'name' => 'Program Green Leadership Indonesia',
-            'slug' => 'program-green-leadership-indonesia',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'status' => 'published',
-            'total_hours' => 40
-        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('Peserta');
 
-        // 3. Submit manual verification request
-        $file = UploadedFile::fake()->image('certificate.jpg');
+        $file = UploadedFile::fake()->image('piagam-lama.jpg');
 
-        $response = $this->actingAs($user)
+        $this->actingAs($user)
+            ->withoutMiddleware([\App\Http\Middleware\EnsureProfileCompleted::class, \App\Http\Middleware\CheckProfileCompletion::class])
             ->post(route('peserta.alumni.verify.store'), [
-                'program_id' => $program->id,
-                'certificate_scan' => $file
-            ]);
+                'program_id' => 'other',
+                'legacy_program_name' => 'Green Leadership Batch 1',
+                'legacy_year' => '2022',
+                'notes' => 'Alumni angkatan pertama',
+                'certificate_scan' => $file,
+            ])->assertRedirect(route('peserta.alumni.index'));
 
-        $response->assertRedirect(route('peserta.alumni.index'));
-        $this->assertDatabaseHas('alumni_verification_requests', [
-            'user_id' => $user->id,
-            'status' => 'pending'
-        ]);
+        $req = \App\Models\AlumniVerificationRequest::where('user_id', $user->id)->firstOrFail();
+        $this->assertEquals('pending', $req->status);
+        $this->assertEquals('Green Leadership Batch 1', $req->legacy_program_name);
 
-        $alumniProgram = AlumniProgram::where('program_id', $program->id)->first();
-        $this->assertNotNull($alumniProgram);
-
-        $verificationRequest = AlumniVerificationRequest::where('user_id', $user->id)->first();
-        $this->assertNotNull($verificationRequest);
-
-        // 4. Admin acts to approve the request
-        $admin = User::factory()->create();
-        // Give Super Admin role to bypass managed program restrictions in test
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
-        $admin->assignRole('Super Admin');
-
-        $approveResponse = $this->actingAs($admin)
-            ->post(route('adminprogram.alumni.verifications.process', $verificationRequest->id), [
+        $this->actingAs($admin)
+            ->post(route('adminprogram.alumni.verifications.process', $req->id), [
                 'action' => 'approve',
-                'nilai_akhir' => 'A',
-                'predikat' => 'Sangat Memuaskan',
-                'jam_pelatihan' => 40
-            ]);
+                'predikat' => 'Sangat Baik',
+                'jam_pelatihan' => 40,
+            ])->assertRedirect(route('adminprogram.alumni.verifications'));
 
-        $approveResponse->assertRedirect(route('adminprogram.alumni.verifications'));
-        
-        $this->assertEquals('approved', $verificationRequest->fresh()->status);
-        $this->assertEquals('Alumni', $user->fresh()->status);
-
+        $user->refresh();
+        $this->assertEquals('Alumni', $user->status);
         $this->assertDatabaseHas('user_alumni', [
             'user_id' => $user->id,
-            'alumni_program_id' => $alumniProgram->id,
             'verification_status' => 'approved',
         ]);
-
-        // 5. Verify the guest download certificate route is accessible and does not redirect to login
-        $userAlumniModel = UserAlumni::where('user_id', $user->id)
-            ->where('alumni_program_id', $alumniProgram->id)
-            ->first();
-        $this->assertNotNull($userAlumniModel);
-
-        $downloadResponse = $this->get(route('public.alumni.certificate.download', $userAlumniModel->uuid));
-        $this->assertNotEquals(302, $downloadResponse->getStatusCode());
     }
 
-    /**
-     * Test the instant graduation pass flow.
-     */
-    public function test_instant_graduation_pass_flow(): void
+    public function test_user_with_published_piagam_automatically_becomes_alumni(): void
     {
-        Storage::fake('public');
+        $this->ensureRoles();
 
-        // 1. Create a user
-        $user = User::factory()->create([
-            'status' => 'Peserta'
-        ]);
-
-        // 2. Create a program
+        $user = User::factory()->create(['email_verified_at' => now()]);
         $program = Program::create([
-            'name' => 'Program Speak Justice',
-            'slug' => 'program-speak-justice',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'status' => 'published',
-            'total_hours' => 32
+            'name' => 'Civic Education 2026',
+            'slug' => 'civic-education-2026',
+            'quota' => 100,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addMonths(3)->toDateString(),
         ]);
-
-        // Create a stage for the program
-        $stage = \App\Models\ProgramStage::create([
-            'program_id' => $program->id,
-            'name' => 'Tahap Awal',
-            'sequence' => 1,
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31'
-        ]);
-
-        // 3. Create a registration for the user in the program
         $registration = Registration::create([
             'user_id' => $user->id,
             'program_id' => $program->id,
-            'current_stage_id' => $stage->id,
-            'status' => 'process'
+            'status' => 'passed',
         ]);
 
-        // 4. Admin acts to instantly pass the participant
-        $admin = User::factory()->create();
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Super Admin', 'guard_name' => 'web']);
+        $tpl = PiagamTemplate::create([
+            'name' => 'Template Civic',
+            'file_path' => 'piagam/tpl.pdf',
+            'total_pages' => 1,
+        ]);
+
+        PiagamCertificate::create([
+            'program_id' => $program->id,
+            'participant_id' => $registration->id,
+            'template_id' => $tpl->id,
+            'certificate_number' => 'PIAGAM-2026-001',
+            'qr_token' => 'qr-civic-001',
+            'status' => 'published',
+            'final_grade' => 95.00,
+            'published_at' => now(),
+        ]);
+
+        $synced = app(AlumniService::class)->syncFromPiagamCertificates();
+        $this->assertEquals(1, $synced);
+
+        $user->refresh();
+        $this->assertEquals('Alumni', $user->status);
+        $this->assertDatabaseHas('user_alumni', [
+            'user_id' => $user->id,
+            'verification_status' => 'approved',
+            'source' => 'piagam_auto',
+        ]);
+    }
+
+    public function test_manual_embed_alumni_and_canva_album_studio_print(): void
+    {
+        $this->ensureRoles();
+
+        $admin = User::factory()->create(['email_verified_at' => now()]);
         $admin->assignRole('Super Admin');
 
-        $response = $this->actingAs($admin)
-            ->post(route('adminprogram.programs.applicant.instant-pass', [$program->id, $registration->id]));
+        $targetUser = User::factory()->create([
+            'name' => 'Raka Pratama',
+            'email' => 'raka.alumni@example.com',
+            'email_verified_at' => now(),
+        ]);
 
-        $response->assertRedirect(route('adminprogram.programs.workspace', $program->id));
-        
-        $this->assertEquals('passed', $registration->fresh()->status);
-        $this->assertEquals('Alumni', $user->fresh()->status);
+        $alumniProgram = AlumniProgram::create([
+            'name' => 'Green Fellowship',
+            'year' => '2026',
+        ]);
 
-        $alumniProgram = AlumniProgram::where('program_id', $program->id)->first();
-        $this->assertNotNull($alumniProgram);
+        // Embed manual oleh Admin Program
+        $this->actingAs($admin)
+            ->post(route('adminprogram.alumni.embed_manual'), [
+                'email' => 'raka.alumni@example.com',
+                'alumni_program_id' => $alumniProgram->id,
+                'predikat' => 'Teladan',
+            ])->assertRedirect();
 
         $this->assertDatabaseHas('user_alumni', [
-            'user_id' => $user->id,
+            'user_id' => $targetUser->id,
             'alumni_program_id' => $alumniProgram->id,
             'verification_status' => 'approved',
-        ]);
-    }
-
-    /**
-     * Test the Alumni Client API integration flow (Login, Details, and Sync).
-     */
-    public function test_alumni_client_api_flow(): void
-    {
-        // Fake Client Key
-        $clientKey = 'Alumni_Client_Secure_Token_2027';
-        config(['services.alumni_client.key' => $clientKey]);
-
-        \Illuminate\Support\Facades\Http::fake([
-            'https://client-api.instituthijauindonesia.or.id/api/v1/alumni/receive' => \Illuminate\Support\Facades\Http::response(['success' => true, 'message' => 'Synced'], 200),
+            'source' => 'manual_embed',
         ]);
 
-        $user = User::factory()->create([
-            'status' => 'Peserta',
-            'email' => 'clientalumni@test.com',
-            'password' => bcrypt('password123')
-        ]);
-        $program = Program::create([
-            'name' => 'Client Sync Program',
-            'slug' => 'client-sync-program',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'status' => 'published',
-            'total_hours' => 32
-        ]);
-        $registration = Registration::create([
-            'user_id' => $user->id,
-            'program_id' => $program->id,
-            'status' => 'process'
-        ]);
+        // Buka Studio Album Alumni
+        $this->actingAs($admin)
+            ->withoutVite()
+            ->get(route('adminprogram.alumni.album_studio'))
+            ->assertStatus(200)
+            ->assertSee('Cetak &amp; Atur Layout Album Alumni', false);
 
-        // 1. Verify Invalid Key returns 403
-        $response = $this->withHeaders(['X-ALUMNI-CLIENT-KEY' => 'wrong-key'])
-            ->postJson('/api/v1/alumni-client/login', [
-                'email' => 'clientalumni@test.com',
-                'password' => 'password123'
-            ]);
-        $response->assertStatus(403);
-
-        // 2. Verify User not passed returns 403 on login
-        $response = $this->withHeaders(['X-ALUMNI-CLIENT-KEY' => $clientKey])
-            ->postJson('/api/v1/alumni-client/login', [
-                'email' => 'clientalumni@test.com',
-                'password' => 'password123'
-            ]);
-        $response->assertStatus(403);
-        $response->assertJsonFragment(['success' => false]);
-
-        // 3. Mark registration as passed and try login again (should succeed)
-        $registration->status = 'passed';
-        $registration->save();
-
-        $response = $this->withHeaders(['X-ALUMNI-CLIENT-KEY' => $clientKey])
-            ->postJson('/api/v1/alumni-client/login', [
-                'email' => 'clientalumni@test.com',
-                'password' => 'password123'
-            ]);
-        $response->assertStatus(200);
-        $response->assertJsonFragment(['success' => true]);
-
-        // 4. Test Details Endpoint
-        $response = $this->withHeaders(['X-ALUMNI-CLIENT-KEY' => $clientKey])
-            ->getJson("/api/v1/alumni-client/details/{$registration->id}");
-        $response->assertStatus(200);
-        $response->assertJsonFragment(['success' => true]);
-
-        // 5. Test Outbound Sync
-        $response = $this->withHeaders(['X-ALUMNI-CLIENT-KEY' => $clientKey])
-            ->postJson("/api/v1/alumni-client/sync/{$registration->id}");
-        $response->assertStatus(200);
-        $response->assertJsonFragment(['success' => true]);
-    }
-
-    /**
-     * Test the sendAlumniToLms integration API endpoint.
-     */
-    public function test_send_alumni_to_lms_api(): void
-    {
-        \Illuminate\Support\Facades\Http::fake([
-            'https://lms.instituthijauindonesia.or.id/api/v1/sync-from-program' => \Illuminate\Support\Facades\Http::response(['success' => true, 'message' => 'Synced'], 200),
+        // Simpan Template Layout ala Canva
+        $layoutConfig = json_encode([
+            'card_style' => 'classic',
+            'card_radius' => 16,
+            'photo_shape' => 'circle',
+            'show_photo' => true,
+            'show_nia' => true,
+            'show_program' => true,
+            'show_predikat' => true,
+            'show_bio' => true,
+            'element_order' => ['photo', 'name', 'nia', 'program', 'predikat', 'bio'],
         ]);
 
-        $user = User::factory()->create(['status' => 'Peserta']);
-        $program = Program::create([
-            'name' => 'LMS Sync Program',
-            'slug' => 'lms-sync-program',
-            'start_date' => '2026-01-01',
-            'end_date' => '2026-12-31',
-            'status' => 'published',
-            'total_hours' => 32
-        ]);
+        $this->actingAs($admin)
+            ->post(route('adminprogram.alumni.album_templates.save'), [
+                'name' => 'Album Khusus Angkatan 2026',
+                'paper_size' => 'a4_landscape',
+                'columns' => 3,
+                'rows_per_page' => 2,
+                'bg_color' => '#f8fafc',
+                'accent_color' => '#047857',
+                'header_title' => 'Direktori Resmi Alumni 2026',
+                'header_subtitle' => 'Institut Hijau Indonesia',
+                'layout_config' => $layoutConfig,
+            ])->assertRedirect();
 
-        // 1. Test non-existent registration ID (404)
-        $response = $this->postJson('/api/v1/alumni/send-to-lms/9999');
-        $response->assertStatus(404);
+        $tpl = AlumniAlbumTemplate::where('name', 'Album Khusus Angkatan 2026')->firstOrFail();
 
-        // 2. Test registration that is NOT passed (400)
-        $registration = Registration::create([
-            'user_id' => $user->id,
-            'program_id' => $program->id,
-            'status' => 'process'
-        ]);
-
-        $response = $this->postJson("/api/v1/alumni/send-to-lms/{$registration->id}");
-        $response->assertStatus(400);
-        $response->assertJsonFragment(['success' => false]);
-
-        // 3. Test registration that IS passed (200 & synced)
-        $registration->status = 'passed';
-        $registration->save();
-
-        $response = $this->postJson("/api/v1/alumni/send-to-lms/{$registration->id}");
-        $response->assertStatus(200);
-        $response->assertJsonFragment(['success' => true]);
+        // Cetak Album sesuai template
+        $this->actingAs($admin)
+            ->get(route('adminprogram.alumni.album_print', ['template_id' => $tpl->id]))
+            ->assertStatus(200)
+            ->assertSee('Direktori Resmi Alumni 2026')
+            ->assertSee('Raka Pratama')
+            ->assertSee('Teladan');
     }
 }

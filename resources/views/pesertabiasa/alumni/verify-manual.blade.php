@@ -25,35 +25,47 @@
 
         <!-- Form Card -->
         <div class="bg-white overflow-hidden shadow-sm sm:rounded-2xl border border-gray-100 p-6">
-            @if(count($programs) === 0)
-                <div class="p-4 text-center text-gray-400 italic text-sm">
-                    Tidak ada program lama yang tersedia untuk diverifikasi (atau Anda sudah terdaftar di semua program).
-                </div>
-            @else
                 <form method="POST" action="{{ route('peserta.alumni.verify.store') }}" enctype="multipart/form-data" class="space-y-6">
                     @csrf
 
                     <!-- Program Selection -->
                     <div>
-                        <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Pilih Program Yang Pernah Diikuti</label>
-                        <select name="program_id" required class="w-full text-sm px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-emerald-500 transition-colors">
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Pilih Program Yang Pernah Diikuti</label>
+                        <select name="program_id" id="legacy_program_select" onchange="toggleLegacyProgramFields(this.value)" required class="w-full text-sm px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-emerald-500 transition-colors">
                             <option value="">-- Pilih Program --</option>
                             @foreach($programs as $p)
                                 <option value="{{ $p->id }}">{{ $p->name }}</option>
                             @endforeach
+                            <option value="other">Program Lama / Angkatan Terdahulu (Ketik Manual)</option>
                         </select>
-                        <p class="text-[10px] text-gray-400 font-semibold mt-1.5">
-                            Pilihlah salah satu dari program kerja yang terdaftar di database utama.
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1.5">
+                            Jika program lama Anda belum ada di daftar, pilih opsi <strong>Program Lama / Angkatan Terdahulu</strong>.
                         </p>
+                    </div>
+
+                    <div id="legacy_custom_fields" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-emerald-50/50 rounded-xl border border-emerald-200">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nama Program Lama</label>
+                            <input type="text" name="legacy_program_name" id="legacy_program_name" placeholder="Cth: Green Leadership Indonesia Batch 1" class="w-full text-sm px-3.5 py-2 rounded-xl border border-emerald-200 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Tahun / Angkatan</label>
+                            <input type="text" name="legacy_year" placeholder="Cth: 2023" class="w-full text-sm px-3.5 py-2 rounded-xl border border-emerald-200 bg-white">
+                        </div>
                     </div>
 
                     <!-- Scan Certificate File Upload -->
                     <div>
-                        <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Unggah Scan/Screenshot Piagam (Max 5MB)</label>
-                        <input type="file" name="certificate_scan" accept="image/jpeg,image/png,image/jpg" required class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-gray-200 rounded-xl p-1.5 focus:outline-none focus:border-emerald-500 transition-colors">
-                        <p class="text-[10px] text-gray-400 font-semibold mt-1.5">
-                            Format berkas yang didukung: JPG, JPEG, PNG. Pastikan nama lengkap Anda dan informasi program terlihat sangat jelas.
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Unggah Bukti Kelulusan / Scan Piagam (Maks 5MB)</label>
+                        <input type="file" name="certificate_scan" accept="image/jpeg,image/png,image/jpg,application/pdf" data-max-mb="5" required class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-gray-200 rounded-xl p-1.5 focus:outline-none focus:border-emerald-500 transition-colors">
+                        <p class="text-[11px] text-gray-400 font-semibold mt-1.5">
+                            Format didukung: JPG, PNG, atau PDF. Pastikan nama lengkap dan keterangan kelulusan terlihat jelas.
                         </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Catatan Tambahan untuk Admin Program (Opsional)</label>
+                        <textarea name="notes" rows="2" placeholder="Cth: Mengikuti kegiatan bersama koordinator wilayah Jawa Barat" class="w-full text-sm px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:border-emerald-500"></textarea>
                     </div>
 
                     <!-- Buttons -->
@@ -61,13 +73,26 @@
                         <a href="{{ route('peserta.alumni.index') }}" class="px-5 py-2.5 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl text-sm hover:bg-gray-50 transition-colors">
                             Batal
                         </a>
-                        <button type="submit" class="px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 transition-colors shadow-md">
+                        <button type="submit" class="px-5 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-sm hover:bg-emerald-700 transition-colors shadow-md cursor-pointer">
                             Ajukan Verifikasi Berkas
                         </button>
                     </div>
                 </form>
-            @endif
         </div>
     </div>
 </div>
+<script>
+    function toggleLegacyProgramFields(val) {
+        const box = document.getElementById('legacy_custom_fields');
+        const nameInput = document.getElementById('legacy_program_name');
+        if (!box || !nameInput) return;
+        if (val === 'other') {
+            box.classList.remove('hidden');
+            nameInput.setAttribute('required', 'required');
+        } else {
+            box.classList.add('hidden');
+            nameInput.removeAttribute('required');
+        }
+    }
+</script>
 @endsection

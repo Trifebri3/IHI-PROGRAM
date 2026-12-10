@@ -15,11 +15,17 @@
             </p>
         </div>
         
-        <div class="flex gap-3">
-            <a href="{{ route('adminprogram.alumni.templates') }}" class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all">
+        <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="document.getElementById('embed-manual-panel').classList.toggle('hidden')" class="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-black shadow-sm transition-all cursor-pointer">
+                + Embed Alumni Manual
+            </button>
+            <a href="{{ route('adminprogram.alumni.album_studio') }}" class="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-indigo-700 shadow-sm transition-all">
+                Cetak Album Alumni (Studio)
+            </a>
+            <a href="{{ route('adminprogram.alumni.templates') }}" class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all">
                 Sertifikat Template
             </a>
-            <a href="{{ route('adminprogram.alumni.verifications') }}" class="px-4 py-2.5 bg-emerald-600 rounded-xl text-sm font-bold text-white hover:bg-emerald-700 shadow-md transition-all flex items-center gap-2">
+            <a href="{{ route('adminprogram.alumni.verifications') }}" class="px-4 py-2.5 bg-emerald-600 rounded-xl text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 shadow-md transition-all flex items-center gap-2">
                 Permohonan Verifikasi
                 @php
                     $pendingCount = \App\Models\AlumniVerificationRequest::where('status', 'pending')->count();
@@ -31,6 +37,41 @@
                 @endif
             </a>
         </div>
+    </div>
+
+    <!-- Panel Embed Alumni Manual -->
+    <div id="embed-manual-panel" class="hidden bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="text-sm font-black text-slate-900">Embed User sebagai Alumni Secara Manual</h2>
+                <p class="text-xs text-slate-500">Masukkan email akun pengguna yang terdaftar untuk langsung ditetapkan sebagai Alumni resmi suatu program.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('embed-manual-panel').classList.add('hidden')" class="text-xs font-bold text-slate-400 hover:text-slate-700 cursor-pointer">Tutup</button>
+        </div>
+        <form action="{{ route('adminprogram.alumni.embed_manual') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            @csrf
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Email Akun User</label>
+                <input type="email" name="email" placeholder="nama@email.com" required class="w-full p-2.5 border border-slate-200 rounded-xl text-xs">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Program Alumni</label>
+                <select name="alumni_program_id" required class="w-full p-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+                    @foreach($programs as $p)
+                        <option value="{{ $p->id }}">{{ $p->name }} ({{ $p->year }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Predikat (Opsional)</label>
+                <input type="text" name="predikat" placeholder="Cth: Sangat Baik / Cumlaude" class="w-full p-2.5 border border-slate-200 rounded-xl text-xs">
+            </div>
+            <div>
+                <button type="submit" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase rounded-xl cursor-pointer">
+                    Tetapkan sebagai Alumni
+                </button>
+            </div>
+        </form>
     </div>
 
     <!-- Filters -->

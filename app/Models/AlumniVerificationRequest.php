@@ -10,7 +10,10 @@ class AlumniVerificationRequest extends Model
     protected $fillable = [
         'user_id',
         'alumni_program_id',
+        'legacy_program_name',
+        'legacy_year',
         'certificate_scan_path',
+        'notes',
         'status', // pending, approved, rejected, revision
         'admin_notes',
     ];

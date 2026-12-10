@@ -14,6 +14,7 @@ class UserAlumni extends Model
         'alumni_program_id',
         'uuid',
         'verification_status',
+        'source',
         'extra_info',
     ];
 

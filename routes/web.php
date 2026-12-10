@@ -259,6 +259,10 @@ Route::prefix('adminprogram')
         Route::get('/alumni/{id}/extra-info', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'editExtraInfo'])->name('alumni.edit-extra');
         Route::post('/alumni/{id}/extra-info', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'updateExtraInfo'])->name('alumni.update-extra');
         Route::post('/alumni/register-and-pass', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'registerAndPass'])->name('alumni.register-and-pass');
+        Route::post('/alumni/embed-manual', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'embedManual'])->name('alumni.embed_manual');
+        Route::get('/alumni-album', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'albumStudio'])->name('alumni.album_studio');
+        Route::post('/alumni-album/templates/save', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'saveAlbumTemplate'])->name('alumni.album_templates.save');
+        Route::get('/alumni-album/print', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'printAlbum'])->name('alumni.album_print');
         Route::get('/alumni-templates', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'showTemplates'])->name('alumni.templates');
         Route::post('/alumni-templates', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'storeTemplate'])->name('alumni.templates.store');
         Route::get('/alumni-verifications', [\App\Http\Controllers\AdminProgram\AlumniManagementController::class, 'showVerificationRequests'])->name('alumni.verifications');

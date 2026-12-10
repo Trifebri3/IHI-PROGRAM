@@ -60,6 +60,8 @@ class AlumniManagementController extends Controller
         $this->syncAlumniPrograms($user);
 
         $isSuperAdmin = $user->hasRole('Super Admin');
+        $managedIdsForSync = $isSuperAdmin ? null : $user->managedPrograms()->pluck('programs.id')->toArray();
+        $this->alumniService->syncFromPiagamCertificates($managedIdsForSync);
         
         $query = UserAlumni::with(['user', 'alumniProgram.program']);
 
@@ -489,5 +491,189 @@ class AlumniManagementController extends Controller
         });
 
         return redirect()->back()->with('success', 'User berhasil didaftarkan ke program dan langsung diluluskan menjadi Alumni!');
+    }
+
+    /**
+     * Embed user secara manual sebagai Alumni resmi program.
+     */
+    public function embedManual(Request $request)
+    {
+        $request->validate([
+            'email' => 'required_without:user_id|nullable|email|exists:users,email',
+            'user_id' => 'nullable|exists:users,id',
+            'alumni_program_id' => 'required|exists:alumni_programs,id',
+            'predikat' => 'nullable|string|max:100',
+            'nilai_akhir' => 'nullable|string|max:50',
+            'jam_pelatihan' => 'nullable|integer|min:1',
+            'catatan' => 'nullable|string|max:500',
+        ]);
+
+        $admin = auth()->user();
+        $alumniProgram = AlumniProgram::findOrFail($request->alumni_program_id);
+
+        if (!$admin->hasRole('Super Admin') && $alumniProgram->program_id) {
+            $managedProgramIds = $admin->managedPrograms()->pluck('programs.id')->toArray();
+            if (!in_array($alumniProgram->program_id, $managedProgramIds)) {
+                abort(403, 'Unauthorized action.');
+            }
+        }
+
+        $targetUser = $request->filled('user_id')
+            ? User::findOrFail($request->user_id)
+            : User::whereRaw('LOWER(email) = ?', [strtolower(trim($request->email))])->firstOrFail();
+
+        $this->alumniService->embedManualAlumni($targetUser, $alumniProgram, [
+            'predikat' => $request->predikat,
+            'nilai_akhir' => $request->nilai_akhir,
+            'jam_pelatihan' => $request->jam_pelatihan ?? 32,
+            'catatan' => $request->catatan ?: 'Di-embed manual sebagai Alumni oleh Admin Program',
+        ], 'manual_embed');
+
+        return redirect()->back()->with('success', $targetUser->name . ' berhasil di-embed sebagai Alumni resmi program ' . $alumniProgram->name . '!');
+    }
+
+    /**
+     * Studio Layout Album Alumni (Ala Canva)
+     */
+    public function albumStudio(Request $request)
+    {
+        $user = auth()->user();
+        $this->syncAlumniPrograms($user);
+        $isSuperAdmin = $user->hasRole('Super Admin');
+        $managedProgramIds = $isSuperAdmin ? [] : $user->managedPrograms()->pluck('programs.id')->toArray();
+
+        $this->alumniService->syncFromPiagamCertificates($isSuperAdmin ? null : $managedProgramIds);
+
+        if (\App\Models\AlumniAlbumTemplate::count() === 0) {
+            \App\Models\AlumniAlbumTemplate::create([
+                'name' => 'Template Album Resmi IHI (Standar)',
+                'created_by' => $user->id,
+                'paper_size' => 'a4_portrait',
+                'columns' => 2,
+                'rows_per_page' => 3,
+                'bg_color' => '#ffffff',
+                'accent_color' => '#059669',
+                'header_title' => 'Album Resmi Alumni Institut Hijau Indonesia',
+                'header_subtitle' => 'Direktori Lulusan & Kader Penggerak Lingkungan',
+                'layout_config' => \App\Models\AlumniAlbumTemplate::defaultLayoutConfig(),
+                'is_default' => true,
+            ]);
+        }
+
+        $templates = \App\Models\AlumniAlbumTemplate::orderByDesc('is_default')->orderBy('id')->get();
+        $activeTemplate = $request->filled('template_id')
+            ? ($templates->firstWhere('id', (int) $request->template_id) ?? $templates->first())
+            : $templates->first();
+
+        $query = UserAlumni::with(['user.alumniProfile', 'alumniProgram'])
+            ->where('verification_status', 'approved');
+
+        if (!$isSuperAdmin) {
+            $query->whereHas('alumniProgram', fn ($q) => $q->whereIn('program_id', $managedProgramIds));
+            $programs = AlumniProgram::whereIn('program_id', $managedProgramIds)->orderBy('name')->get();
+        } else {
+            $programs = AlumniProgram::orderBy('name')->get();
+        }
+
+        if ($request->filled('program_id')) {
+            $query->where('alumni_program_id', $request->program_id);
+        }
+
+        $alumniList = $query->latest()->limit(60)->get();
+
+        return view('adminprogram.alumni.album-studio', compact('templates', 'activeTemplate', 'programs', 'alumniList'));
+    }
+
+    /**
+     * Simpan atau perbarui template layout Album Alumni
+     */
+    public function saveAlbumTemplate(Request $request)
+    {
+        $validated = $request->validate([
+            'template_id' => 'nullable|exists:alumni_album_templates,id',
+            'name' => 'required|string|max:150',
+            'paper_size' => 'required|in:a4_portrait,a4_landscape',
+            'columns' => 'required|integer|min:1|max:3',
+            'rows_per_page' => 'required|integer|min:1|max:6',
+            'bg_color' => 'required|string|max:20',
+            'accent_color' => 'required|string|max:20',
+            'header_title' => 'required|string|max:200',
+            'header_subtitle' => 'nullable|string|max:300',
+            'layout_config' => 'required|string',
+        ]);
+
+        $decodedConfig = json_decode($validated['layout_config'], true);
+        if (!is_array($decodedConfig)) {
+            $decodedConfig = \App\Models\AlumniAlbumTemplate::defaultLayoutConfig();
+        }
+
+        $data = [
+            'name' => $validated['name'],
+            'created_by' => auth()->id(),
+            'paper_size' => $validated['paper_size'],
+            'columns' => $validated['columns'],
+            'rows_per_page' => $validated['rows_per_page'],
+            'bg_color' => $validated['bg_color'],
+            'accent_color' => $validated['accent_color'],
+            'header_title' => $validated['header_title'],
+            'header_subtitle' => $validated['header_subtitle'] ?? null,
+            'layout_config' => $decodedConfig,
+        ];
+
+        if (!empty($validated['template_id'])) {
+            $tpl = \App\Models\AlumniAlbumTemplate::findOrFail($validated['template_id']);
+            $tpl->update($data);
+        } else {
+            $tpl = \App\Models\AlumniAlbumTemplate::create($data);
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'template_id' => $tpl->id,
+                'message' => 'Template layout Album Alumni berhasil disimpan!',
+            ]);
+        }
+
+        return redirect()->route('adminprogram.alumni.album_studio', ['template_id' => $tpl->id])
+            ->with('success', 'Template layout Album Alumni berhasil disimpan!');
+    }
+
+    /**
+     * Halaman Cetak / Simpan PDF Album Alumni sesuai Template Layout
+     */
+    public function printAlbum(Request $request)
+    {
+        $user = auth()->user();
+        $isSuperAdmin = $user->hasRole('Super Admin');
+        $managedProgramIds = $isSuperAdmin ? [] : $user->managedPrograms()->pluck('programs.id')->toArray();
+
+        $template = $request->filled('template_id')
+            ? \App\Models\AlumniAlbumTemplate::findOrFail($request->template_id)
+            : (\App\Models\AlumniAlbumTemplate::orderByDesc('is_default')->first() ?? new \App\Models\AlumniAlbumTemplate([
+                'name' => 'Default Album',
+                'paper_size' => 'a4_portrait',
+                'columns' => 2,
+                'rows_per_page' => 3,
+                'bg_color' => '#ffffff',
+                'accent_color' => '#059669',
+                'header_title' => 'Album Resmi Alumni Institut Hijau Indonesia',
+                'layout_config' => \App\Models\AlumniAlbumTemplate::defaultLayoutConfig(),
+            ]));
+
+        $query = UserAlumni::with(['user.alumniProfile', 'alumniProgram'])
+            ->where('verification_status', 'approved');
+
+        if (!$isSuperAdmin) {
+            $query->whereHas('alumniProgram', fn ($q) => $q->whereIn('program_id', $managedProgramIds));
+        }
+
+        if ($request->filled('program_id')) {
+            $query->where('alumni_program_id', $request->program_id);
+        }
+
+        $alumniList = $query->orderBy('id')->get();
+
+        return view('adminprogram.alumni.album-print', compact('template', 'alumniList'));
     }
 }

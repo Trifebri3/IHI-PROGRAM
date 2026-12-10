@@ -21,7 +21,8 @@ class AlumniPortalController extends Controller
     public function index()
     {
         $user = Auth::user();
-        
+        app(\App\Services\AlumniService::class)->syncFromPiagamCertificates(null, $user->id);
+
         // Eager load relationships
         $user->load(['alumniProfile', 'alumniCertificates.alumniProgram']);
         
@@ -68,22 +69,36 @@ class AlumniPortalController extends Controller
     public function submitVerifyRequest(Request $request)
     {
         $request->validate([
-            'program_id' => 'required|exists:programs,id',
-            'certificate_scan' => 'required|file|image|mimes:jpeg,png,jpg|max:5120', // Max 5MB
+            'program_id' => 'nullable|string',
+            'legacy_program_name' => 'nullable|required_if:program_id,other|string|max:200',
+            'legacy_year' => 'nullable|string|max:10',
+            'notes' => 'nullable|string|max:1000',
+            'certificate_scan' => 'required|file|mimes:jpeg,png,jpg,pdf|max:5120', // Max 5MB
         ]);
 
         $userId = Auth::id();
-        $program = Program::findOrFail($request->program_id);
+        $legacyName = null;
+        $legacyYear = $request->input('legacy_year') ?: date('Y');
 
-        // Ensure AlumniProgram exists for this program
-        $year = $program->start_date ? date('Y', strtotime($program->start_date)) : date('Y');
-        $alumniProgram = AlumniProgram::firstOrCreate(
-            ['program_id' => $program->id],
-            [
-                'name' => $program->name,
-                'year' => $year,
-            ]
-        );
+        if ($request->filled('program_id') && $request->program_id !== 'other' && is_numeric($request->program_id)) {
+            $program = Program::findOrFail((int) $request->program_id);
+            $year = $program->start_date ? date('Y', strtotime($program->start_date)) : $legacyYear;
+            $alumniProgram = AlumniProgram::firstOrCreate(
+                ['program_id' => $program->id],
+                [
+                    'name' => $program->name,
+                    'year' => $year,
+                ]
+            );
+        } else {
+            $legacyName = trim((string) $request->legacy_program_name);
+            if ($legacyName === '') {
+                return redirect()->back()->with('error', 'Silakan pilih program atau tuliskan nama program lama Anda.')->withInput();
+            }
+            $alumniProgram = AlumniProgram::firstOrCreate(
+                ['name' => $legacyName, 'year' => $legacyYear, 'program_id' => null]
+            );
+        }
 
         // Check if there is already an active request or verified program
         $exists = AlumniVerificationRequest::where('user_id', $userId)
@@ -102,12 +117,15 @@ class AlumniPortalController extends Controller
         AlumniVerificationRequest::create([
             'user_id' => $userId,
             'alumni_program_id' => $alumniProgram->id,
+            'legacy_program_name' => $legacyName,
+            'legacy_year' => $legacyYear,
             'certificate_scan_path' => $path,
+            'notes' => $request->notes,
             'status' => 'pending',
         ]);
 
         return redirect()->route('peserta.alumni.index')
-            ->with('success', 'Permohonan verifikasi berhasil dikirim dan sedang menunggu review admin!');
+            ->with('success', 'Permohonan verifikasi alumni berhasil dikirim dan sedang menunggu review Admin Program!');
     }
 
     /**

@@ -408,4 +408,100 @@ $options = new QROptions([
             'predikat' => ['x' => 20, 'y' => 187, 'size' => 11, 'align' => 'L'],
         ];
     }
+
+    /**
+     * Parameter otomatis: User pada program berjalan yang sudah memiliki Piagam otomatis diakui sebagai Alumni.
+     */
+    public function syncFromPiagamCertificates(?array $programIds = null, ?int $onlyUserId = null): int
+    {
+        if (!class_exists(\App\Models\PiagamCertificate::class)) {
+            return 0;
+        }
+
+        $query = \App\Models\PiagamCertificate::with(['registration.user', 'program'])
+            ->whereNotNull('published_at');
+
+        if (!empty($programIds)) {
+            $query->whereIn('program_id', $programIds);
+        }
+
+        if ($onlyUserId) {
+            $query->whereHas('registration', fn ($q) => $q->where('user_id', $onlyUserId));
+        }
+
+        $synced = 0;
+        foreach ($query->get() as $piagam) {
+            $user = $piagam->registration?->user;
+            $program = $piagam->program;
+            if (!$user || !$program) {
+                continue;
+            }
+
+            $year = $program->start_date ? date('Y', strtotime($program->start_date)) : date('Y');
+            $alumniProgram = AlumniProgram::firstOrCreate(
+                ['program_id' => $program->id],
+                ['name' => $program->name, 'year' => $year]
+            );
+
+            $alreadyExists = UserAlumni::where('user_id', $user->id)
+                ->where('alumni_program_id', $alumniProgram->id)
+                ->exists();
+
+            if ($alreadyExists) {
+                continue;
+            }
+
+            $this->embedManualAlumni($user, $alumniProgram, [
+                'nilai_akhir' => $piagam->final_score ?? null,
+                'predikat' => $piagam->predicate ?? null,
+                'catatan' => 'Otomatis Alumni berdasarkan kepemilikan Piagam (' . ($piagam->certificate_number ?? 'Terbit') . ')',
+            ], 'piagam_auto');
+
+            $synced++;
+        }
+
+        return $synced;
+    }
+
+    /**
+     * Embed manual atau otomatis pengguna sebagai Alumni resmi suatu program.
+     */
+    public function embedManualAlumni(
+        User $user,
+        AlumniProgram $alumniProgram,
+        array $extraInfo = [],
+        string $source = 'manual_embed'
+    ): UserAlumni {
+        return DB::transaction(function () use ($user, $alumniProgram, $extraInfo, $source) {
+            if ($user->status !== 'Alumni') {
+                $user->status = 'Alumni';
+                $user->save();
+            }
+
+            AlumniProfile::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'uuid' => (string) Str::uuid(),
+                    'alumni_number' => $this->generateAlumniNumber(),
+                ]
+            );
+
+            $userAlumni = UserAlumni::updateOrCreate(
+                [
+                    'user_id' => $user->id,
+                    'alumni_program_id' => $alumniProgram->id,
+                ],
+                [
+                    'uuid' => UserAlumni::where('user_id', $user->id)
+                        ->where('alumni_program_id', $alumniProgram->id)
+                        ->value('uuid') ?: (string) Str::uuid(),
+                    'verification_status' => 'approved',
+                    'source' => $source,
+                    'extra_info' => $extraInfo,
+                ]
+            );
+
+            return $userAlumni;
+        });
+    }
 }
