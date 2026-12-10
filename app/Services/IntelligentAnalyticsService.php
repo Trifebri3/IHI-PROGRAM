@@ -783,36 +783,120 @@ class IntelligentAnalyticsService
 
     private function computeActivityTelemetry(array $extracted): array
     {
-        $events = $extracted['activity_events'];
+        // Pure Portal Program & Event telemetry (strictly excluding Green Forum)
+        $events = $extracted['activity_events']->filter(function ($ev) {
+            return !str_contains((string) ($ev->path ?? ''), '/forum')
+                && !str_contains((string) ($ev->route_name ?? ''), 'forum');
+        });
+
         $programs = $extracted['programs'];
-        $regsByProgram = $extracted['registrations']->groupBy('program_id');
+        $registrations = $extracted['registrations'];
+        $verifications = $extracted['verifications'];
+        $alumniByUser = $extracted['user_alumni']->where('verification_status', 'approved')->groupBy('user_id');
+        $regsByProgram = $registrations->groupBy('program_id');
         $clicksByProgram = $events->whereNotNull('program_id')->groupBy('program_id');
 
         $programPerf = [];
         foreach ($programs as $prog) {
             $pRegs = $regsByProgram->get($prog->id, collect());
-            $pClicks = $clicksByProgram->get($prog->id, collect())->count();
+            $pEvents = $clicksByProgram->get($prog->id, collect());
+            $pClicks = $pEvents->count();
+            $formOpens = $pEvents->filter(fn ($e) => str_contains((string) $e->feature_key, 'Form') || str_contains((string) $e->path, 'apply'))->count();
             $totalRegs = $pRegs->count();
             $passed = $pRegs->filter(fn ($r) => in_array(Str::lower((string) $r->status), ['passed', 'accepted', 'diterima', 'lulus', 'graduated'], true))->count();
             $pending = $pRegs->filter(fn ($r) => Str::lower((string) $r->status) === 'pending')->count();
             $failed = $pRegs->filter(fn ($r) => in_array(Str::lower((string) $r->status), ['failed', 'rejected', 'ditolak'], true))->count();
+            $quota = (int) ($prog->quota ?? 0);
 
             $programPerf[] = [
                 'program_id' => $prog->id,
                 'program_name' => $prog->name,
                 'status' => $prog->status,
+                'quota' => $quota,
                 'views_clicks' => $pClicks,
+                'form_opens' => $formOpens,
                 'registrations_count' => $totalRegs,
                 'passed_count' => $passed,
                 'pending_count' => $pending,
                 'failed_count' => $failed,
                 'click_to_reg_rate_pct' => $pClicks > 0 ? round(min(100, ($totalRegs / $pClicks) * 100), 1) : 0.0,
                 'acceptance_rate_pct' => $totalRegs > 0 ? round(($passed / $totalRegs) * 100, 1) : 0.0,
+                'quota_fill_pct' => $quota > 0 ? round(min(100, ($totalRegs / $quota) * 100), 1) : null,
             ];
         }
         usort($programPerf, fn ($a, $b) => ($b['views_clicks'] + $b['registrations_count']) <=> ($a['views_clicks'] + $a['registrations_count']));
 
-        // Top Pages
+        // Pure Program & Alumni Location Equity Analysis (Provinces & Cities)
+        $provAgg = [];
+        $cityAgg = [];
+        $totalLocatedRegs = 0;
+
+        foreach ($registrations as $reg) {
+            $verif = $verifications->get($reg->user_id);
+            $prov = trim((string) ($verif?->province ?? $reg->region ?? ''));
+            $city = trim((string) ($verif?->city ?? $reg->location ?? ''));
+            $isPassed = in_array(Str::lower((string) $reg->status), ['passed', 'accepted', 'diterima', 'lulus', 'graduated'], true);
+            $hasAlumni = $alumniByUser->has($reg->user_id);
+
+            if ($prov !== '') {
+                $totalLocatedRegs++;
+                if (!isset($provAgg[$prov])) {
+                    $provAgg[$prov] = [
+                        'province' => $prov,
+                        'total_registrations' => 0,
+                        'user_ids' => [],
+                        'passed_count' => 0,
+                        'alumni_user_ids' => [],
+                    ];
+                }
+                $provAgg[$prov]['total_registrations']++;
+                $provAgg[$prov]['user_ids'][$reg->user_id] = true;
+                if ($isPassed) {
+                    $provAgg[$prov]['passed_count']++;
+                }
+                if ($hasAlumni) {
+                    $provAgg[$prov]['alumni_user_ids'][$reg->user_id] = true;
+                }
+            }
+
+            if ($city !== '') {
+                $cityKey = $city . '|' . $prov;
+                if (!isset($cityAgg[$cityKey])) {
+                    $cityAgg[$cityKey] = [
+                        'city' => $city,
+                        'province' => $prov !== '' ? $prov : '-',
+                        'total_registrations' => 0,
+                        'passed_count' => 0,
+                    ];
+                }
+                $cityAgg[$cityKey]['total_registrations']++;
+                if ($isPassed) {
+                    $cityAgg[$cityKey]['passed_count']++;
+                }
+            }
+        }
+
+        $totalLocatedDenom = max(1, $totalLocatedRegs);
+        $provincesList = [];
+        foreach ($provAgg as $p) {
+            $sharePct = round(($p['total_registrations'] / $totalLocatedDenom) * 100, 1);
+            $equityStatus = $sharePct >= 20 ? 'Terkonsentrasi' : ($sharePct >= 8 ? 'Sedang' : 'Kurang Terwakili');
+            $provincesList[] = [
+                'province' => $p['province'],
+                'total_registrations' => $p['total_registrations'],
+                'unique_participants' => count($p['user_ids']),
+                'passed_count' => $p['passed_count'],
+                'alumni_count' => count($p['alumni_user_ids']),
+                'share_pct' => $sharePct,
+                'equity_status' => $equityStatus,
+            ];
+        }
+        usort($provincesList, fn ($a, $b) => $b['total_registrations'] <=> $a['total_registrations']);
+
+        $citiesList = array_values($cityAgg);
+        usort($citiesList, fn ($a, $b) => $b['total_registrations'] <=> $a['total_registrations']);
+
+        // Top Pages & Features (Portal Program)
         $topPages = $events->groupBy('path')->map(function ($group, $path) {
             $first = $group->first();
             return [
@@ -824,7 +908,6 @@ class IntelligentAnalyticsService
             ];
         })->sortByDesc('views')->take(10)->values()->all();
 
-        // Top Features
         $topFeatures = $events->whereNotNull('feature_key')
             ->groupBy('feature_key')
             ->map(fn ($group, $key) => [
@@ -837,26 +920,48 @@ class IntelligentAnalyticsService
             ->values()
             ->all();
 
-        // Device breakdown
         $devices = [
             'desktop' => $events->where('device_type', 'desktop')->count(),
             'mobile' => $events->where('device_type', 'mobile')->count(),
             'tablet' => $events->where('device_type', 'tablet')->count(),
         ];
 
-        // Hourly heatmap (00..23)
         $hourly = array_fill(0, 24, 0);
+        $dayMap = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+        $daily = array_fill_keys(array_values($dayMap), 0);
+
         foreach ($events as $ev) {
             if ($ev->created_at) {
                 $h = (int) $ev->created_at->format('G');
                 $hourly[$h]++;
+                $dName = $dayMap[(int) $ev->created_at->format('N')] ?? 'Senin';
+                $daily[$dName]++;
             }
         }
 
+        $peakHourIdx = array_keys($hourly, max($hourly))[0] ?? 0;
+        $peakHourLabel = sprintf('%02d:00 - %02d:00', $peakHourIdx, ($peakHourIdx + 1) % 24);
+        $peakDayName = array_keys($daily, max($daily))[0] ?? 'Senin';
+        $formOpensTotal = $events->filter(fn ($e) => str_contains((string) $e->feature_key, 'Form'))->count();
+
         return [
             'total_events' => $events->count(),
+            'form_opens_total' => $formOpensTotal,
             'unique_active_users' => $events->pluck('user_id')->filter()->unique()->count(),
             'program_performance' => $programPerf,
+            'location_equity' => [
+                'total_provinces_reached' => count($provincesList),
+                'total_cities_reached' => count($citiesList),
+                'provinces' => array_slice($provincesList, 0, 15),
+                'top_cities' => array_slice($citiesList, 0, 15),
+            ],
+            'traffic_patterns' => [
+                'peak_hour' => $peakHourLabel,
+                'peak_hour_count' => $hourly[$peakHourIdx] ?? 0,
+                'peak_day' => $peakDayName,
+                'peak_day_count' => $daily[$peakDayName] ?? 0,
+                'daily_heatmap' => $daily,
+            ],
             'top_pages' => $topPages,
             'top_features' => $topFeatures,
             'device_breakdown' => $devices,

@@ -82,16 +82,18 @@ class TrackUserActivityTelemetry
     {
         if ($routeName) {
             return match (true) {
-                str_contains($routeName, 'program.apply') => 'Klik Daftar Program',
-                str_contains($routeName, 'program.stats') => 'Lihat Statistik Program',
-                str_contains($routeName, 'peserta.dashboard') => 'Dashboard Peserta',
+                str_contains($routeName, 'program.apply') => 'Buka Form Pendaftaran Program',
+                str_contains($routeName, 'biodata') => 'Isi Form Biodata Program',
+                str_contains($routeName, 'stage') => 'Isi Formulir Tahap Seleksi',
+                str_contains($routeName, 'program.stats') => 'Lihat Statistik & Info Program',
+                str_contains($routeName, 'peserta.dashboard') => 'Dashboard Peserta Program',
+                str_contains($routeName, 'piagam') || str_contains($routeName, 'certificate') => 'Akses Piagam & Sertifikat',
                 str_contains($routeName, 'events.show') => 'Lihat Detail Event',
                 str_contains($routeName, 'events.catalog') => 'Katalog Event & Tiket',
-                str_contains($routeName, 'forum') => 'Akses Green Forum',
                 str_contains($routeName, 'alumni') => 'Portal Alumni',
                 str_contains($routeName, 'adminprogram.programs.workspace') => 'Workspace Admin Program',
                 str_contains($routeName, 'superadmin.analytics') => 'Engine Analitik Data',
-                $routeName === 'home' || $path === '/' => 'Beranda Portal',
+                $routeName === 'home' || $path === '/' => 'Beranda Portal Program',
                 default => Str::limit($routeName, 100, ''),
             };
         }

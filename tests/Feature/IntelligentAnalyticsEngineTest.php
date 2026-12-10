@@ -118,6 +118,10 @@ class IntelligentAnalyticsEngineTest extends TestCase
         $this->assertSame(1, $snapshot->activity_telemetry['total_events'] ?? 0);
         $this->assertSame(1, $snapshot->activity_telemetry['program_performance'][0]['views_clicks'] ?? 0);
         $this->assertSame(1, $snapshot->activity_telemetry['program_performance'][0]['passed_count'] ?? 0);
+        $this->assertSame(1, $snapshot->activity_telemetry['location_equity']['total_provinces_reached'] ?? 0);
+        $this->assertSame('Jawa Barat', $snapshot->activity_telemetry['location_equity']['provinces'][0]['province'] ?? null);
+        $this->assertSame('Bandung', $snapshot->activity_telemetry['location_equity']['top_cities'][0]['city'] ?? null);
+        $this->assertNotEmpty($snapshot->activity_telemetry['traffic_patterns']['peak_hour'] ?? null);
 
         $championProfile = UserAnalyticsProfile::where('user_id', $champion->id)->first();
         $this->assertNotNull($championProfile);

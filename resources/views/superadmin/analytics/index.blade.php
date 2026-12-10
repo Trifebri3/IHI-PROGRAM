@@ -75,7 +75,7 @@
     <!-- Navigation Tabs -->
     <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 w-fit">
         <button type="button" @click="activeTab = 'overview'" :class="activeTab === 'overview' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Ringkasan &amp; Tren</button>
-        <button type="button" @click="activeTab = 'activity'" :class="activeTab === 'activity' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Aktivitas, Klik &amp; Program</button>
+        <button type="button" @click="activeTab = 'activity'" :class="activeTab === 'activity' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Program, Lokasi &amp; Trafik</button>
         <button type="button" @click="activeTab = 'assistant'" :class="activeTab === 'assistant' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">AI Executive Assistant</button>
         <button type="button" @click="activeTab = 'sentiment'" :class="activeTab === 'sentiment' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">NLP Sentimen &amp; Topik</button>
         <button type="button" @click="activeTab = 'clusters'" :class="activeTab === 'clusters' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-50'" class="px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer">Klasterisasi &amp; Geografis</button>
@@ -531,61 +531,130 @@
         </div>
     </div>
 
-    <!-- TAB: AKTIVITAS USER, KLIK HALAMAN/FITUR & FUNNEL PROGRAM -->
+    <!-- TAB: PURE PROGRAM, LOKASI PEMERATAAN, FORM PENDAFTARAN & TRAFIK -->
     <div x-show="activeTab === 'activity'" style="display:none;" class="space-y-6">
         @php
             $devs = $telemetry['device_breakdown'] ?? ['desktop' => 0, 'mobile' => 0, 'tablet' => 0];
             $totalDevs = max(1, ($devs['desktop'] ?? 0) + ($devs['mobile'] ?? 0) + ($devs['tablet'] ?? 0));
+            $locEq = $telemetry['location_equity'] ?? [];
+            $traf = $telemetry['traffic_patterns'] ?? [];
         @endphp
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
-                <div class="text-[11px] font-bold text-slate-400 uppercase">Total Klik &amp; Page View</div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Klik &amp; Kunjungan Portal</div>
                 <div class="text-2xl font-black text-slate-900 mt-1">{{ number_format($telemetry['total_events'] ?? 0) }}</div>
-                <div class="text-[11px] text-emerald-700 font-semibold mt-1">Dari {{ number_format($telemetry['unique_active_users'] ?? 0) }} user login aktif</div>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1">Buka Form Program: {{ number_format($telemetry['form_opens_total'] ?? 0) }}x</div>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
-                <div class="text-[11px] font-bold text-slate-400 uppercase">Akses Mobile</div>
-                <div class="text-2xl font-black text-sky-700 mt-1">{{ round((($devs['mobile'] ?? 0) / $totalDevs) * 100, 1) }}%</div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Pemerataan Wilayah</div>
+                <div class="text-2xl font-black text-emerald-700 mt-1">{{ $locEq['total_provinces_reached'] ?? 0 }} Provinsi</div>
+                <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $locEq['total_cities_reached'] ?? 0 }} Kota/Kabupaten terjangkau</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Jam &amp; Hari Trafik Tertinggi</div>
+                <div class="text-lg font-black text-slate-900 mt-1">{{ $traf['peak_hour'] ?? '00:00 - 01:00' }}</div>
+                <div class="text-[11px] text-sky-700 font-semibold mt-1">Hari teramai: {{ $traf['peak_day'] ?? '-' }} ({{ $traf['peak_day_count'] ?? 0 }} akses)</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Perangkat Peserta</div>
+                <div class="text-2xl font-black text-sky-700 mt-1">{{ round((($devs['mobile'] ?? 0) / $totalDevs) * 100, 1) }}% Mobile</div>
                 <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $devs['mobile'] ?? 0 }} mobile &bull; {{ $devs['desktop'] ?? 0 }} desktop</div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
-                <div class="text-[11px] font-bold text-slate-400 uppercase">Program Terpopuler</div>
-                @php $topProg = $telemetry['program_performance'][0] ?? null; @endphp
-                <div class="text-sm font-black text-slate-900 mt-1 truncate">{{ $topProg['program_name'] ?? '-' }}</div>
-                <div class="text-[11px] text-emerald-700 font-semibold mt-1">{{ $topProg['views_clicks'] ?? 0 }} klik &bull; {{ $topProg['registrations_count'] ?? 0 }} pendaftar</div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-4">
-                <div class="text-[11px] font-bold text-slate-400 uppercase">Fitur Paling Sering Dipakai</div>
-                @php $topFeat = $telemetry['top_features'][0] ?? null; @endphp
-                <div class="text-sm font-black text-slate-900 mt-1 truncate">{{ $topFeat['feature_key'] ?? '-' }}</div>
-                <div class="text-[11px] text-slate-500 font-semibold mt-1">{{ $topFeat['clicks'] ?? 0 }} kali diakses</div>
             </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
-                <h2 class="text-base font-black text-slate-900 mb-1">Program Paling Banyak Diklik vs Pendaftar</h2>
-                <p class="text-xs text-slate-500 mb-4">Perbandingan ketertarikan (klik/kunjungan) dan realisasi pendaftaran per program.</p>
+                <h2 class="text-base font-black text-slate-900 mb-1">Peminatan Program: Klik vs Pendaftar</h2>
+                <p class="text-xs text-slate-500 mb-4">Murni data Portal Program: perbandingan klik/view program dan realisasi pendaftaran.</p>
                 <div class="h-64"><canvas id="programFunnelChart"></canvas></div>
             </div>
             <div class="bg-white rounded-3xl border border-slate-200/80 p-6">
-                <h2 class="text-base font-black text-slate-900 mb-1">Jam Puncak Aktivitas User (00:00 - 23:00)</h2>
-                <p class="text-xs text-slate-500 mb-4">Acuan waktu terbaik untuk menyiarkan pengumuman atau membuka pendaftaran.</p>
+                <h2 class="text-base font-black text-slate-900 mb-1">Jam Aktif Trafik Tertinggi (00:00 - 23:00)</h2>
+                <p class="text-xs text-slate-500 mb-4">Acuan jam terbaik peserta mengakses portal, mengisi form pendaftaran, dan mengecek kelulusan.</p>
                 <div class="h-64"><canvas id="hourlyHeatmapChart"></canvas></div>
             </div>
         </div>
 
+        <!-- Analisis Lokasi & Pemerataan Peserta Program & Alumni -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
+                <div>
+                    <h2 class="text-base font-black text-slate-900">Analisis Lokasi Peserta &amp; Pemerataan Wilayah (Program &amp; Alumni)</h2>
+                    <p class="text-xs text-slate-500">Pemetaan sebaran provinsi pendaftar program, peserta lolos, dan alumni terverifikasi sebagai acuan pemerataan rekrutmen.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
+                                <th class="py-2.5 pr-3">Provinsi</th>
+                                <th class="py-2.5 px-3">Pendaftar</th>
+                                <th class="py-2.5 px-3">Lolos</th>
+                                <th class="py-2.5 px-3">Alumni</th>
+                                <th class="py-2.5 px-3">Porsi (%)</th>
+                                <th class="py-2.5 pl-3">Status Pemerataan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($locEq['provinces'] ?? [] as $pv)
+                                @php
+                                    $eqClass = match($pv['equity_status'] ?? '') {
+                                        'Terkonsentrasi' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                        'Sedang' => 'bg-sky-50 text-sky-800 border-sky-200',
+                                        default => 'bg-rose-50 text-rose-700 border-rose-200',
+                                    };
+                                @endphp
+                                <tr>
+                                    <td class="py-2.5 pr-3 font-bold text-slate-800">{{ $pv['province'] }}</td>
+                                    <td class="py-2.5 px-3 font-black text-slate-900">{{ $pv['total_registrations'] }}</td>
+                                    <td class="py-2.5 px-3 font-semibold text-emerald-700">{{ $pv['passed_count'] }}</td>
+                                    <td class="py-2.5 px-3 font-semibold text-sky-700">{{ $pv['alumni_count'] }}</td>
+                                    <td class="py-2.5 px-3 font-bold text-slate-600">{{ $pv['share_pct'] }}%</td>
+                                    <td class="py-2.5 pl-3">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border {{ $eqClass }}">{{ $pv['equity_status'] }}</span>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada data lokasi provinsi pendaftar program.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-3">
+                <h2 class="text-base font-black text-slate-900">Top Kota / Kabupaten Pendaftar</h2>
+                <p class="text-xs text-slate-500">Sebaran kota asal pendaftar program.</p>
+                <div class="divide-y divide-slate-100 text-xs">
+                    @forelse($locEq['top_cities'] ?? [] as $ct)
+                        <div class="py-2.5 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-slate-800">{{ $ct['city'] }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $ct['province'] }}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="font-black text-slate-900">{{ $ct['total_registrations'] }} daftar</div>
+                                <div class="text-[10px] text-emerald-700 font-semibold">{{ $ct['passed_count'] }} lolos</div>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-400 py-3">Belum ada data kota pendaftar.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
         <div class="bg-white rounded-3xl border border-slate-200/80 p-6 space-y-4">
-            <h2 class="text-base font-black text-slate-900">Analisis Pendaftaran &amp; Konversi per Program</h2>
+            <h2 class="text-base font-black text-slate-900">Analisis Pendaftaran, Form &amp; Konversi per Program</h2>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead>
                         <tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
                             <th class="py-2.5 pr-4">Nama Program</th>
                             <th class="py-2.5 px-3">Klik / View</th>
+                            <th class="py-2.5 px-3">Buka Form</th>
                             <th class="py-2.5 px-3">Total Pendaftar</th>
-                            <th class="py-2.5 px-3">Lolos (Passed)</th>
+                            <th class="py-2.5 px-3">Lolos</th>
                             <th class="py-2.5 px-3">Pending</th>
                             <th class="py-2.5 px-3">Gagal</th>
                             <th class="py-2.5 pl-3">Konversi Klik &rarr; Daftar</th>
@@ -596,6 +665,7 @@
                             <tr>
                                 <td class="py-2.5 pr-4 font-bold text-slate-800">{{ $pp['program_name'] }}</td>
                                 <td class="py-2.5 px-3 font-semibold text-sky-700">{{ $pp['views_clicks'] }}</td>
+                                <td class="py-2.5 px-3 font-semibold text-indigo-700">{{ $pp['form_opens'] ?? 0 }}</td>
                                 <td class="py-2.5 px-3 font-black text-slate-900">{{ $pp['registrations_count'] }}</td>
                                 <td class="py-2.5 px-3 font-semibold text-emerald-700">{{ $pp['passed_count'] }}</td>
                                 <td class="py-2.5 px-3 font-semibold text-amber-700">{{ $pp['pending_count'] }}</td>
@@ -603,7 +673,7 @@
                                 <td class="py-2.5 pl-3 font-bold text-slate-700">{{ $pp['click_to_reg_rate_pct'] }}%</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="py-4 text-center text-slate-400">Belum ada data program.</td></tr>
+                            <tr><td colspan="8" class="py-4 text-center text-slate-400">Belum ada data program.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
