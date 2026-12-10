@@ -45,6 +45,11 @@ return [
     'client_key' => env('CARE_CLIENT_KEY', 'ihi-care-integration-key'),
 ],
 
+'in_portal' => [
+    'url' => rtrim((string) env('IN_PORTAL_URL', 'https://in.instituthijauindonesia.or.id'), '/'),
+    'api_key' => (string) env('IN_PORTAL_API_KEY', env('LMS_API_KEY', '')),
+],
+
 'ai_engine' => [
     'url' => rtrim((string) env('AI_ENGINE_URL', ''), '/'),
     'api_key' => (string) env('AI_ENGINE_API_KEY', ''),

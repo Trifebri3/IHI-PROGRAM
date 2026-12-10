@@ -837,4 +837,66 @@
             });
         </script>
     @endif
+
+    <!-- Section Showcase: IN — Institut Hijau Indonesia Smart Digital Access Portal -->
+    <section class="bg-white py-12 lg:py-16 px-4 sm:px-6 lg:px-8 border-t border-slate-100">
+        <div class="max-w-7xl mx-auto">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white p-6 sm:p-10 lg:p-12 shadow-xl">
+                <div class="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"></div>
+                <div class="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-teal-300/10 blur-3xl"></div>
+
+                <div class="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7 space-y-5">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-emerald-200 backdrop-blur-sm">
+                            <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            IN. Smart Digital Access Portal &middot; One Digital Gateway
+                        </div>
+
+                        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight leading-tight">
+                            Satu Gerbang Digital untuk Seluruh Ekosistem Institut Hijau Indonesia
+                        </h2>
+
+                        <p class="text-sm text-emerald-100/90 leading-relaxed max-w-2xl">
+                            Akses <span class="font-bold text-white">E-Learning, Portal Program, Green Forum, Portal Alumni, CARE Institute</span>, hingga layanan internal institusi dalam satu pintu terpadu melalui <span class="font-mono text-emerald-200 font-semibold">in.instituthijauindonesia.or.id</span>.
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
+                            <a href="https://in.instituthijauindonesia.or.id/" target="_blank" rel="noopener"
+                               class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white text-emerald-950 hover:bg-emerald-50 font-extrabold text-xs sm:text-sm shadow-lg transition">
+                                <span>Buka IN Portal Sekarang</span>
+                                <span aria-hidden="true">&#8599;</span>
+                            </a>
+                            <a href="https://dti.instituthijauindonesia.or.id/" target="_blank" rel="noopener"
+                               class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs sm:text-sm transition">
+                                <span>Pusat Panduan &amp; Layanan DTI</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-5">
+                        <div class="rounded-3xl bg-white/10 border border-white/20 backdrop-blur-md p-5 sm:p-6 space-y-4 shadow-2xl">
+                            <div class="flex items-center gap-3.5">
+                                <div class="h-14 w-14 rounded-2xl bg-white p-2 flex items-center justify-center shadow-md shrink-0">
+                                    <img src="{{ asset('images/logoin.PNG') }}" alt="IN Institut Hijau Indonesia" class="h-full w-full object-contain">
+                                </div>
+                                <div>
+                                    <div class="font-extrabold text-base text-white">IN. Institut Hijau Indonesia</div>
+                                    <div class="font-mono text-[11px] text-emerald-200">in.instituthijauindonesia.or.id</div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 text-[11px] font-semibold text-emerald-50">
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">E-Learning IHI</div>
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">Portal Program</div>
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">Green Forum</div>
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">Portal Alumni</div>
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">CARE Institute</div>
+                                <div class="rounded-xl bg-white/10 border border-white/10 px-3 py-2">Google SSO Terpadu</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 @endsection

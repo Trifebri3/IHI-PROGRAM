@@ -642,7 +642,11 @@ Route::middleware(['auth'])->prefix('superadmin')->group(function () {
     Route::post('/verifications/{id}/reject', [AdminVerificationController::class, 'reject'])->name('superadmin.verifications.reject');
 });
 use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\Auth\InPortalSsoController;
 use App\Http\Controllers\Api\SSOController;
+
+Route::get('/sso/in-login', [InPortalSsoController::class, 'redirectToInPortal'])->name('sso.in.login');
+Route::get('/sso/callback', [InPortalSsoController::class, 'callback'])->name('sso.callback');
 
 Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');
 Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('auth.google.redirect');

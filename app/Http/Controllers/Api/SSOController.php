@@ -134,6 +134,7 @@ class SSOController extends Controller
         $host = strtolower((string) ($parsed['host'] ?? ''));
 
         $allowedHosts = [
+            'in.instituthijauindonesia.or.id',
             'care.instituthijauindonesia.or.id',
             'forum.instituthijauindonesia.or.id',
             'alumni.instituthijauindonesia.or.id',
