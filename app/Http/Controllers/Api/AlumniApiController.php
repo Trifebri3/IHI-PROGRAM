@@ -142,7 +142,7 @@ class AlumniApiController extends Controller
             ->unique()
             ->values();
 
-        $users = \App\Models\User::with(['alumniProfile', 'biodata'])
+        $users = \App\Models\User::with(['alumniProfile', 'userProfile'])
             ->whereIn('id', $allUserIds)
             ->orderBy('id')
             ->get();
@@ -182,7 +182,7 @@ class AlumniApiController extends Controller
                 }
             }
 
-            $biodata = $user->biodata;
+            $userProfile = $user->userProfile;
             $profile = $user->alumniProfile;
 
             return [
@@ -193,10 +193,10 @@ class AlumniApiController extends Controller
                 'role' => AuthController::resolveUserRole($user),
                 'alumni_number' => $profile?->alumni_number,
                 'bio' => $profile?->bio,
-                'province' => $biodata?->province ?? $biodata?->provinsi ?? null,
-                'city' => $biodata?->city ?? $biodata?->kota ?? null,
-                'profession' => $biodata?->occupation ?? $biodata?->pekerjaan ?? null,
-                'organization' => $biodata?->institution ?? $biodata?->instansi ?? null,
+                'province' => $userProfile?->province ?? $userProfile?->provinsi ?? null,
+                'city' => $userProfile?->city ?? $userProfile?->kota ?? null,
+                'profession' => $userProfile?->occupation ?? $userProfile?->pekerjaan ?? null,
+                'organization' => $userProfile?->institution ?? $userProfile?->instansi ?? null,
                 'programs' => array_values($programs),
             ];
         })->values();
