@@ -453,4 +453,47 @@ class EventTicketingModuleTest extends TestCase
         $this->assertNotNull($reg->attended_at);
         $this->assertNotNull($reg->certificate_token);
     }
+
+    public function test_fast_account_lookup_by_email_and_whatsapp_sends_eticket(): void
+    {
+        Http::fake(['https://api.fonnte.com/*' => Http::response(['status' => true], 200)]);
+
+        $user = User::factory()->create([
+            'name' => 'Andi Wijaya',
+            'email' => 'andi@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $event = Event::create([
+            'title' => 'Webinar Ekosistem Hijau',
+            'location' => 'Zoom Meeting',
+            'event_date' => now()->addDays(3)->toDateString(),
+            'event_time' => '09:00',
+            'quota' => 50,
+            'ticket_price' => 0,
+            'status' => 'published',
+            'registration_type' => 'public',
+            'form_schema' => [],
+        ]);
+
+        // Live auto-check endpoint
+        $this->postJson(route('public.events.autofill_account'), ['email' => 'andi@example.com'])
+            ->assertStatus(200)
+            ->assertJson(['found' => true, 'name' => 'Andi Wijaya']);
+
+        $this->postJson(route('public.events.autofill_account'), ['email' => 'tidakada@example.com'])
+            ->assertStatus(200)
+            ->assertJson(['found' => false]);
+
+        // Daftar cepat pakai email & nomor WA -> E-Tiket terkirim
+        $this->post(route('public.events.register_fast', $event->id), [
+            'email' => 'andi@example.com',
+            'nomor_hp' => '081234567890',
+        ])->assertRedirect();
+
+        $reg = EventRegistration::where('event_id', $event->id)->where('user_id', $user->id)->firstOrFail();
+        $this->assertEquals('081234567890', $reg->guest_phone);
+        $this->assertNotNull($reg->wa_sent_at);
+        $this->assertNotNull($reg->email_sent_at);
+    }
 }

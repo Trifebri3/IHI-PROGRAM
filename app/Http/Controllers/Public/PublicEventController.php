@@ -258,6 +258,29 @@ class PublicEventController extends Controller
             ->with('success', 'Pendaftaran event berhasil! E-Tiket & QR Code telah dikirim ke Email dan WhatsApp Anda.');
     }
 
+    public function autofillAccount(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($request->email))])->first();
+
+        if (!$user) {
+            return response()->json([
+                'found' => false,
+                'message' => 'Akun dengan email tersebut belum terdaftar. Gunakan tab Daftar Manual.',
+            ]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'name' => $user->name,
+            'email' => $user->email,
+            'message' => 'Akun ditemukan: ' . $user->name . '. Siap kirim E-Tiket!',
+        ]);
+    }
+
     public function registerFast(Request $request, $id)
     {
         $event = Event::findOrFail($id);
@@ -267,32 +290,26 @@ class PublicEventController extends Controller
         }
 
         $request->validate([
-            'nomor_induk' => 'required|string|max:100',
+            'email' => 'required_without:nomor_induk|nullable|email|max:255',
+            'nomor_induk' => 'nullable|string|max:100',
             'nomor_hp' => 'required|string|max:50'
         ]);
 
-        $nomorInduk = trim($request->nomor_induk);
         $nomorHp = trim($request->nomor_hp);
+        $user = null;
 
-        $progReg = \App\Models\Registration::where('final_id_number', $nomorInduk)->first();
-        if (!$progReg) {
-            return redirect()->back()->with('error', 'Data Nomor Induk Anda tidak terdaftar di platform kami.');
-        }
-
-        $user = $progReg->user;
-
-        $phoneMatches = UserBiodataValue::where('user_id', $user->id)
-            ->whereHas('biodataField', function ($query) {
-                $query->where('name', 'like', '%hp%')
-                    ->orWhere('name', 'like', '%whatsapp%')
-                    ->orWhere('name', 'like', '%telepon%')
-                    ->orWhere('name', 'like', '%phone%');
-            })
-            ->where('value', 'like', '%' . $nomorHp . '%')
-            ->exists();
-
-        if (!$phoneMatches) {
-            return redirect()->back()->with('error', 'Nomor HP tidak cocok dengan data profil terdaftar.');
+        if ($request->filled('email')) {
+            $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($request->email))])->first();
+            if (!$user) {
+                return redirect()->back()->with('error', 'Akun dengan email tersebut tidak ditemukan di platform kami. Silakan gunakan tab Daftar Manual.')->withInput();
+            }
+        } else {
+            $nomorInduk = trim((string) $request->nomor_induk);
+            $progReg = \App\Models\Registration::where('final_id_number', $nomorInduk)->first();
+            if (!$progReg) {
+                return redirect()->back()->with('error', 'Data Nomor Induk Anda tidak terdaftar di platform kami.')->withInput();
+            }
+            $user = $progReg->user;
         }
 
         $ticketPrice = (int) ($event->ticket_price ?? 0);

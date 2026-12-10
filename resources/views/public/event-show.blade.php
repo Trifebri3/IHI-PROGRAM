@@ -227,24 +227,25 @@
                                     </form>
                                 </div>
 
-                                <!-- Fast Registration Form (Account verification check) -->
+                                <!-- Fast Registration Form (Auto-cek Email & Nomor WA) -->
                                 <div id="fast-reg-form" class="space-y-4 hidden">
                                     <form action="{{ route('public.events.register_fast', $event->id) }}" method="POST" class="space-y-4">
                                         @csrf
-                                        <p class="text-[10px] text-slate-500 leading-relaxed font-semibold">Tarik data keanggotaan Anda otomatis menggunakan Nomor Induk (NI) & Nomor HP yang terdaftar di platform kami:</p>
+                                        <p class="text-[10px] text-slate-500 leading-relaxed font-semibold">Masukkan Email akun dan Nomor WhatsApp aktif Anda. Sistem akan otomatis mengecek akun dan langsung mengirim E-Tiket:</p>
                                         <div class="space-y-3">
                                             <div>
-                                                <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Nomor Induk Anggota (NI)</label>
-                                                <input type="text" name="nomor_induk" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: IHI-REG-XXXXXX" required>
+                                                <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Email Akun Terdaftar</label>
+                                                <input type="email" name="email" id="fast_email_input" value="{{ old('email') }}" oninput="checkFastAccount()" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: nama@email.com" required>
                                             </div>
+                                            <div id="fast-account-status" class="hidden p-2.5 rounded-xl text-[11px] font-bold"></div>
                                             <div>
-                                                <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Nomor Handphone Terdaftar</label>
-                                                <input type="text" name="nomor_hp" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: 08123456789" required>
+                                                <label class="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider mb-1.5">Nomor WhatsApp Aktif</label>
+                                                <input type="text" name="nomor_hp" value="{{ old('nomor_hp') }}" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:ring-1 focus:ring-emerald-600 focus:border-emerald-600 outline-none transition-all" placeholder="Cth: 08123456789" required>
                                             </div>
                                         </div>
 
                                         <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition-all shadow-xs cursor-pointer">
-                                            Cari Akun &amp; Daftar Instan
+                                            Cek Akun &amp; Kirim E-Tiket
                                         </button>
                                     </form>
                                 </div>
@@ -338,6 +339,45 @@
                     manualForm.classList.add('hidden');
                     fastForm.classList.remove('hidden');
                 }
+            }
+
+            let fastCheckTimer = null;
+            function checkFastAccount() {
+                const emailInput = document.getElementById('fast_email_input');
+                const statusEl = document.getElementById('fast-account-status');
+                if (!emailInput || !statusEl) return;
+
+                const email = emailInput.value.trim();
+                clearTimeout(fastCheckTimer);
+
+                if (!email || !email.includes('@')) {
+                    statusEl.classList.add('hidden');
+                    return;
+                }
+
+                fastCheckTimer = setTimeout(function () {
+                    fetch(@json(route('public.events.autofill_account')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': @json(csrf_token()),
+                        },
+                        body: JSON.stringify({ email: email }),
+                    })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        statusEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-rose-50', 'text-rose-700', 'border-rose-200', 'border');
+                        if (data && data.found) {
+                            statusEl.classList.add('bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200');
+                            statusEl.textContent = data.message;
+                        } else {
+                            statusEl.classList.add('bg-rose-50', 'text-rose-700', 'border', 'border-rose-200');
+                            statusEl.textContent = (data && data.message) ? data.message : 'Akun tidak ditemukan.';
+                        }
+                    })
+                    .catch(function () {});
+                }, 400);
             }
         </script>
     @endif
