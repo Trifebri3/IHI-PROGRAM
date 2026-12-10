@@ -150,10 +150,14 @@ class NotificationController extends Controller
     }
 
     // Ambil jumlah belum dibaca secara cepat (Poller)
-    public function unreadCount()
+    public function unreadCount(Request $request)
     {
+        if (!$request->expectsJson() && !$request->ajax()) {
+            return redirect()->route(auth()->check() ? 'dashboard' : 'login');
+        }
+
         return response()->json([
             'unread_count' => auth()->check() ? auth()->user()->unreadNotificationsCount() : 0,
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 }

@@ -95,4 +95,21 @@ class SessionAndErrorHandlingTest extends TestCase
         $this->assertStringContainsString('Form pendaftaran berhasil disimpan.', $html);
         $this->assertStringContainsString('Ukuran file melebihi batas maksimal.', $html);
     }
+
+    public function test_notifications_unread_count_never_sets_intended_url_or_shows_raw_json_on_browser_visit(): void
+    {
+        // Guest hit /notifications/unread-count tidak boleh redirect ke login dengan url.intended
+        $guestResponse = $this->get('/notifications/unread-count');
+        $guestResponse->assertStatus(401);
+        $this->assertNull(session('url.intended'));
+
+        // User login mengunjungi /notifications/unread-count langsung di browser diarahkan ke dashboard (bukan JSON mentah)
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $browserResponse = $this->actingAs($user)->get('/notifications/unread-count');
+        $browserResponse->assertRedirect(route('dashboard'));
+
+        // User login via AJAX JSON tetap mendapat unread_count JSON
+        $jsonResponse = $this->actingAs($user)->getJson('/notifications/unread-count');
+        $jsonResponse->assertStatus(200)->assertJsonStructure(['unread_count']);
+    }
 }

@@ -14,6 +14,15 @@ return Application::configure(basePath: dirname(__DIR__))
 ->withMiddleware(function (Middleware $middleware) {
     $middleware->trustProxies(at: '*');
 
+    // Cegah endpoint AJAX/polling (seperti /notifications/unread-count) tersimpan ke url.intended
+    $middleware->redirectGuestsTo(function (\Illuminate\Http\Request $request) {
+        if ($request->expectsJson() || $request->ajax() || $request->is('notifications/*', 'session/*', 'api/*')) {
+            return null;
+        }
+
+        return route('login');
+    });
+
     $middleware->web(append: [
         \App\Http\Middleware\CheckBlockedUser::class,
         \App\Http\Middleware\CheckMaintenanceMode::class,
@@ -31,6 +40,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ]);
 })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Endpoint AJAX/polling yang kena sesi habis langsung balas 401 JSON (jangan redirect / simpan url.intended)
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->ajax() || $request->is('notifications/*', 'session/*', 'api/*')) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 401,
+                    'message' => 'Sesi Anda telah berakhir. Silakan login kembali.',
+                    'redirect' => route('login'),
+                ], 401);
+            }
+        });
+
         // Penanganan sesi kedaluwarsa (419 CSRF / Session Expired) & 401 tanpa error mentah
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) {
             \Illuminate\Support\Facades\Log::warning('Session/CSRF Token Expired (419)', [

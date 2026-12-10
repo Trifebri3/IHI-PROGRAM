@@ -1,6 +1,7 @@
 @props([
     'protected' => false,
-    'intervalMs' => 600000, // 10 menit
+    'intervalMs' => 600000, // 10 menit keep-alive saat aktif
+    'idleTimeoutMs' => 7200000, // 120 menit auto-logout bila tidak ada aktivitas
 ])
 
 <script>
@@ -12,10 +13,20 @@
     const LOGIN_URL = @json(route('login'));
     const IS_PROTECTED = @json((bool) $protected);
     const INTERVAL_MS = {{ (int) $intervalMs }};
+    const IDLE_TIMEOUT_MS = {{ (int) $idleTimeoutMs }};
     const REDIRECT_GUARD_KEY = 'ihi_session_redirect_at';
 
     let lastPingAt = Date.now();
+    let lastActivityAt = Date.now();
     let consecutiveErrors = 0;
+
+    function markActivity() {
+        lastActivityAt = Date.now();
+    }
+
+    ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (evt) {
+        window.addEventListener(evt, markActivity, { passive: true });
+    });
 
     function syncCsrfTokens(newToken) {
         if (!newToken) return;
@@ -28,17 +39,39 @@
         });
     }
 
-    function redirectToLoginOnce() {
+    function redirectToLoginOnce(reasonMessage) {
         const lastRedirect = parseInt(sessionStorage.getItem(REDIRECT_GUARD_KEY) || '0', 10);
         if (Date.now() - lastRedirect < 15000) {
             return; // Cegah infinite redirect loop
         }
         sessionStorage.setItem(REDIRECT_GUARD_KEY, String(Date.now()));
+
+        if (reasonMessage && window.ihiNotify) {
+            window.ihiNotify({
+                type: 'warning',
+                title: 'Sesi Berakhir',
+                message: reasonMessage,
+                duration: 2500,
+            });
+            setTimeout(function () {
+                window.location.href = LOGIN_URL;
+            }, 900);
+            return;
+        }
+
         window.location.href = LOGIN_URL;
     }
 
+    window.__ihiAutoLogoutRedirect = redirectToLoginOnce;
+
     function pingSession() {
         if (consecutiveErrors >= 2) return;
+
+        // Jika di halaman login/terproteksi sudah idle terlalu lama -> auto logout & arahkan login ulang
+        if (IS_PROTECTED && (Date.now() - lastActivityAt) >= IDLE_TIMEOUT_MS) {
+            redirectToLoginOnce('Anda tidak aktif terlalu lama. Silakan login kembali demi keamanan akun.');
+            return;
+        }
 
         fetch(KEEP_ALIVE_URL, {
             method: 'GET',
@@ -50,6 +83,12 @@
             cache: 'no-store',
         })
         .then(function (res) {
+            if (res.status === 401 || res.status === 419) {
+                if (IS_PROTECTED) {
+                    redirectToLoginOnce('Sesi Anda telah berakhir. Mengarahkan ke halaman login...');
+                }
+                throw new Error('HTTP ' + res.status);
+            }
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.json();
         })
@@ -60,7 +99,7 @@
                 syncCsrfTokens(data.csrf_token);
             }
             if (IS_PROTECTED && data && data.authenticated === false) {
-                redirectToLoginOnce();
+                redirectToLoginOnce('Sesi login Anda telah berakhir. Silakan masuk kembali.');
             }
         })
         .catch(function () {
@@ -69,14 +108,24 @@
     }
 
     setInterval(function () {
-        if (document.visibilityState === 'visible') {
+        if (IS_PROTECTED && (Date.now() - lastActivityAt) >= IDLE_TIMEOUT_MS) {
+            redirectToLoginOnce('Sesi Anda berakhir karena lama tidak ada aktivitas. Silakan login ulang.');
+            return;
+        }
+        if (document.visibilityState === 'visible' && (Date.now() - lastPingAt) >= INTERVAL_MS) {
             pingSession();
         }
-    }, INTERVAL_MS);
+    }, 60000);
 
     document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible' && (Date.now() - lastPingAt) > 300000) {
-            pingSession();
+        if (document.visibilityState === 'visible') {
+            if (IS_PROTECTED && (Date.now() - lastActivityAt) >= IDLE_TIMEOUT_MS) {
+                redirectToLoginOnce('Sesi Anda telah berakhir karena lama ditinggalkan. Silakan login ulang.');
+                return;
+            }
+            if ((Date.now() - lastPingAt) > 300000) {
+                pingSession();
+            }
         }
     });
 })();

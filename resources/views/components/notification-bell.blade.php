@@ -79,12 +79,33 @@
     }
 }"
 x-init="
-    // Polling unread count otomatis setiap 45 detik
-    setInterval(() => {
-        fetch('{{ route('notifications.unreadCount') }}')
-            .then(r => r.json())
-            .then(d => unreadCount = d.unread_count)
-            .catch(() => {});
+    // Polling unread count otomatis setiap 45 detik (dengan header JSON agar tidak tersimpan sebagai url.intended)
+    const pollUnreadTimer = setInterval(() => {
+        fetch('{{ route('notifications.unreadCount') }}', {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'same-origin',
+            cache: 'no-store'
+        })
+        .then(r => {
+            if (r.status === 401 || r.status === 419) {
+                clearInterval(pollUnreadTimer);
+                if (window.__ihiAutoLogoutRedirect) {
+                    window.__ihiAutoLogoutRedirect('Sesi Anda telah berakhir. Mengarahkan ke halaman login...');
+                }
+                return null;
+            }
+            if (!r.ok || r.redirected) return null;
+            return r.json();
+        })
+        .then(d => {
+            if (d && typeof d.unread_count !== 'undefined') {
+                unreadCount = d.unread_count;
+            }
+        })
+        .catch(() => {});
     }, 45000);
 ">
 
