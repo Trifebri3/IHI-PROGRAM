@@ -34,12 +34,12 @@ class Event extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (Event $event) {
+        static::saving(function (Event $event) {
             if (empty($event->slug) && !empty($event->title)) {
                 $base = Str::slug($event->title) ?: 'event';
                 $slug = $base;
                 $counter = 2;
-                while (static::where('slug', $slug)->exists()) {
+                while (static::where('slug', $slug)->when($event->id, fn ($q) => $q->where('id', '!=', $event->id))->exists()) {
                     $slug = $base . '-' . $counter++;
                 }
                 $event->slug = $slug;

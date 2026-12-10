@@ -55,11 +55,12 @@ class PesertaEventController extends Controller
             return redirect()->route('events.dashboard', $id)->with('info', 'Anda sudah terdaftar di acara ini.');
         }
 
+        $slugOrId = $event->slug ?: $event->id;
         if ($event->registration_type === 'form_ihi') {
-            return redirect()->route('public.events.form_ihi', $id);
+            return redirect()->route('public.events.form_ihi', $slugOrId);
         }
 
-        return redirect()->route('public.events.show', $id);
+        return redirect()->route('public.events.show', $slugOrId);
     }
 
     public function submitRegistration(Request $request, $id)

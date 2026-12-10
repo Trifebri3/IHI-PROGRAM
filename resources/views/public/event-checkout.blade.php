@@ -16,7 +16,7 @@
 <body class="bg-gradient-to-br from-slate-50 via-emerald-50/40 to-slate-100 min-h-screen text-slate-800 font-['Plus_Jakarta_Sans'] antialiased py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-xl mx-auto space-y-6">
         <div class="flex items-center justify-between">
-            <a href="{{ route('public.events.show', $registration->event->id) }}" class="text-xs font-extrabold uppercase tracking-wider text-slate-600 hover:text-emerald-700">&larr; Kembali ke Event</a>
+            <a href="{{ route('public.events.show', $registration->event->slug ?: $registration->event->id) }}" class="text-xs font-extrabold uppercase tracking-wider text-slate-600 hover:text-emerald-700">&larr; Kembali ke Event</a>
             @if($registration->payment_status === 'waiting_approval')
                 <span class="px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black uppercase tracking-widest">Menunggu ACC Admin</span>
             @else

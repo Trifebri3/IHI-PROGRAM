@@ -32,6 +32,10 @@ class PublicEventController extends Controller
             ? Event::findOrFail($id)
             : Event::where('slug', $id)->firstOrFail();
 
+        if (is_numeric($id) && !empty($event->slug)) {
+            return redirect()->route('public.events.show', $event->slug, 301);
+        }
+
         if (($event->status ?? 'published') === 'draft') {
             $canPreview = auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Event Admin'));
             if (!$canPreview) {
@@ -72,6 +76,10 @@ class PublicEventController extends Controller
         $event = is_numeric($id)
             ? Event::findOrFail($id)
             : Event::where('slug', $id)->firstOrFail();
+
+        if (is_numeric($id) && !empty($event->slug)) {
+            return redirect()->route('public.events.form_ihi', $event->slug, 301);
+        }
 
         if (($event->status ?? 'published') === 'draft') {
             $canPreview = auth()->check() && (auth()->user()->hasRole('Super Admin') || auth()->user()->hasRole('Event Admin'));

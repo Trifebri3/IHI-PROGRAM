@@ -26,7 +26,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('public.events.show', $event->id) }}" target="_blank" class="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition">
+            <a href="{{ route('public.events.show', $event->slug ?: $event->id) }}" target="_blank" class="inline-flex items-center px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl transition">
                 Lihat Halaman Publik ↗
             </a>
             <a href="{{ route('superadmin.events.scanner', $event->id) }}" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition shadow-sm">

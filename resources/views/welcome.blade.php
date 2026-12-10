@@ -187,7 +187,7 @@
                                         <span>Lokasi: {{ Str::limit($firstEvent->location, 35) }}</span>
                                     </div>
                                 </div>
-                                <a href="{{ route('public.events.show', $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
+                                <a href="{{ route('public.events.show', $firstEvent->slug ?: $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
                                     Detail Event &rarr;
                                 </a>
                             </div>
@@ -236,7 +236,7 @@
                                             <span>Lokasi: {{ Str::limit($firstEvent->location, 30) }}</span>
                                         </div>
                                     </div>
-                                    <a href="{{ route('public.events.show', $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
+                                    <a href="{{ route('public.events.show', $firstEvent->slug ?: $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
                                         Detail &rarr;
                                     </a>
                                 </div>
@@ -250,7 +250,7 @@
                                     $day = date('d', strtotime($item->event_date));
                                     $month = strtoupper(date('M', strtotime($item->event_date)));
                                 @endphp
-                                <a href="{{ route('public.events.show', $item->id) }}" class="flex items-center gap-4 bg-white hover:bg-slate-50/50 p-4 rounded-2xl border border-slate-100 hover:border-emerald-500/30 transition-all duration-200 shadow-3xs hover:shadow-xs group">
+                                <a href="{{ route('public.events.show', $item->slug ?: $item->id) }}" class="flex items-center gap-4 bg-white hover:bg-slate-50/50 p-4 rounded-2xl border border-slate-100 hover:border-emerald-500/30 transition-all duration-200 shadow-3xs hover:shadow-xs group">
                                     <!-- Custom Date Badge Box -->
                                     <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100/50 flex flex-col items-center justify-center shrink-0 select-none">
                                         <span class="text-base font-black leading-none">{{ $day }}</span>

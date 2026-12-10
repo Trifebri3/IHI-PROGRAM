@@ -80,7 +80,7 @@
                         </div>
 
                         <div class="px-6 pb-6 pt-2">
-                            <a href="{{ route('public.events.show', $event->id) }}" class="block w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black uppercase tracking-wider text-center shadow-xs transition">
+                            <a href="{{ route('public.events.show', $event->slug ?: $event->id) }}" class="block w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black uppercase tracking-wider text-center shadow-xs transition">
                                 {{ $isPaid ? 'Beli Tiket / Daftar →' : 'Daftar Gratis →' }}
                             </a>
                         </div>

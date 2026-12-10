@@ -96,7 +96,7 @@
                                     <a href="{{ route('superadmin.events.dashboard', $ev->id) }}" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] uppercase tracking-wide rounded-lg transition">
                                         Kelola Acara
                                     </a>
-                                    <a href="{{ route('public.events.show', $ev->id) }}" target="_blank" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] rounded-lg transition">
+                                    <a href="{{ route('public.events.show', $ev->slug ?: $ev->id) }}" target="_blank" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] rounded-lg transition">
                                         Lihat ↗
                                     </a>
                                     <form action="{{ route('superadmin.events.delete', $ev->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus acara ini?')" class="inline">

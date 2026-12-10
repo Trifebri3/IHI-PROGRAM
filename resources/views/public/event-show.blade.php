@@ -132,7 +132,7 @@
                             <!-- Form IHI Direct Registration -->
                             <div class="space-y-3">
                                 <p class="text-[11px] text-slate-500 leading-relaxed font-semibold">Pendaftaran acara ini menggunakan <strong>Form IHI Resmi</strong>. Klik tombol di bawah untuk langsung mengisi formulir pendaftaran.</p>
-                                <a href="{{ route('public.events.form_ihi', $event->id) }}" class="block w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-black uppercase text-[11px] tracking-wider text-center transition-all shadow-md">
+                                <a href="{{ route('public.events.form_ihi', $event->slug ?: $event->id) }}" class="block w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-black uppercase text-[11px] tracking-wider text-center transition-all shadow-md">
                                     Isi Form IHI &amp; Daftar Sekarang &rarr;
                                 </a>
                             </div>

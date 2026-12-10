@@ -334,13 +334,17 @@ class EventTicketingModuleTest extends TestCase
         // Simulasikan pengunjung publik (keluar dari sesi admin)
         auth()->logout();
 
-        // Halaman detail event mengarahkan ke Form IHI
+        // Akses via ID numerik otomatis redirect 301 ke URL slug
         $this->get(route('public.events.show', $event->id))
+            ->assertRedirect(route('public.events.show', $event->slug));
+
+        // Halaman detail event (slug) mengarahkan ke Form IHI (slug)
+        $this->get(route('public.events.show', $event->slug))
             ->assertStatus(200)
-            ->assertSee(route('public.events.form_ihi', $event->id));
+            ->assertSee(route('public.events.form_ihi', $event->slug));
 
         // Halaman Form IHI menampilkan pertanyaan yang dirakit langsung
-        $this->get(route('public.events.form_ihi', $event->id))
+        $this->get(route('public.events.form_ihi', $event->slug))
             ->assertStatus(200)
             ->assertSee('Kategori Peserta')
             ->assertSee('Mahasiswa')

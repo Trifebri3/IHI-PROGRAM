@@ -16,7 +16,7 @@
 <body class="bg-gradient-to-br from-emerald-50/70 via-slate-50 to-slate-100 min-h-screen text-slate-800 font-['Plus_Jakarta_Sans'] antialiased py-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-2xl mx-auto space-y-6">
         <div class="flex items-center justify-between">
-            <a href="{{ route('public.events.show', $event->id) }}" class="text-xs font-extrabold uppercase tracking-wider text-slate-600 hover:text-emerald-700">&larr; Detail Acara</a>
+            <a href="{{ route('public.events.show', $event->slug ?: $event->id) }}" class="text-xs font-extrabold uppercase tracking-wider text-slate-600 hover:text-emerald-700">&larr; Detail Acara</a>
             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-widest">Form Resmi IHI</span>
         </div>
 
