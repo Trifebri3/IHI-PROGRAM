@@ -11,6 +11,7 @@ Route::post('/auth/login', [AuthController::class, 'login']);
 Route::get('/programs', [AuthController::class, 'allPrograms']);
 Route::get('/programs/{id}/participants', [AuthController::class, 'programParticipants']);
 Route::get('/alumni/directory-sync', [\App\Http\Controllers\Api\AlumniApiController::class, 'directorySync']);
+Route::get('/care/lookup-user', [\App\Http\Controllers\Api\AlumniApiController::class, 'careLookupUser']);
 
 // Route Protected (Wajib Menggunakan Bearer Token Sanctum)
 Route::middleware('auth:sanctum')->group(function () {

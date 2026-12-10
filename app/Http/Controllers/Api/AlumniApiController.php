@@ -233,4 +233,61 @@ class AlumniApiController extends Controller
             'data' => $items,
         ]);
     }
+
+    /**
+     * Lookup user by Email, Nomor Induk Program (NIP), or Name for CARE WhatsApp verification
+     */
+    public function careLookupUser(Request $request)
+    {
+        $careKey = (string) $request->header('X-CARE-CLIENT-KEY', '');
+        $lmsKey = (string) $request->header('X-LMS-API-KEY', '');
+        $expectedCareKey = (string) config('services.care.client_key', '');
+        $expectedLmsKey = (string) config('services.lms_api_key', '');
+
+        $authorized = ($expectedCareKey !== '' && hash_equals($expectedCareKey, $careKey))
+            || ($expectedLmsKey !== '' && hash_equals($expectedLmsKey, $lmsKey));
+
+        if (! $authorized) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 403);
+        }
+
+        $q = trim((string) $request->query('q', ''));
+        if ($q === '') {
+            return response()->json(['success' => false, 'data' => null]);
+        }
+
+        $user = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($q)])->first();
+
+        if (! $user) {
+            $reg = \App\Models\Registration::where('final_id_number', $q)->first();
+            if ($reg) {
+                $user = \App\Models\User::find($reg->user_id);
+            }
+        }
+
+        if (! $user && mb_strlen($q) >= 3) {
+            $user = \App\Models\User::where('name', 'like', "%{$q}%")->first();
+        }
+
+        if (! $user) {
+            return response()->json(['success' => false, 'data' => null]);
+        }
+
+        $nips = \App\Models\Registration::where('user_id', $user->id)
+            ->whereNotNull('final_id_number')
+            ->where('final_id_number', '!=', '')
+            ->pluck('final_id_number')
+            ->unique()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'nip' => $nips->implode(', ') ?: null,
+            ],
+        ]);
+    }
 }

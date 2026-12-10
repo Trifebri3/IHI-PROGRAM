@@ -42,6 +42,7 @@ return [
 
 'care' => [
     'url' => rtrim(env('CARE_URL', 'https://care.instituthijauindonesia.or.id'), '/'),
+    'client_key' => env('CARE_CLIENT_KEY', 'ihi-care-integration-key'),
 ],
 
 'ai_engine' => [
