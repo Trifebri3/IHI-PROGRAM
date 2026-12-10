@@ -204,6 +204,20 @@
                         <span class="text-[9px] font-bold tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md uppercase">SSO</span>
                     </a>
                 </li>
+                <li>
+                    <a href="{{ route('sso.care') }}"
+                       target="_blank"
+                       class="flex items-center px-3.5 py-2.5 text-sm font-medium rounded-xl text-slate-700 hover:text-emerald-700 bg-white border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 transition-all duration-200 group justify-between">
+                        <div class="flex items-center">
+                            <svg class="w-5 h-5 mr-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/>
+                            </svg>
+                            <span>CARE Melayani</span>
+                        </div>
+                        <span class="text-[9px] font-bold tracking-wider bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-md uppercase">SSO</span>
+                    </a>
+                </li>
             </ul>
         </div>
     </div>
