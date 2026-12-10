@@ -94,6 +94,8 @@
     let lastScannedCode = null;
     let scanTimeout = null;
     let activeCameraId = null;
+    const inFlightTickets = new Set();
+    const recordedTickets = new Set();
 
     const ICONS = {
         success: @json(asset('images/icons/success.webp')),
@@ -149,6 +151,19 @@
         }
         ticketNumber = ticketNumber.split('?')[0].split('#')[0].trim();
 
+        if (inFlightTickets.has(ticketNumber)) return;
+        if (recordedTickets.has(ticketNumber)) {
+            showFeedback({
+                success: true,
+                already_attended: true,
+                ticket: ticketNumber,
+                skip_log: true,
+                message: 'Tiket ' + ticketNumber + ' sudah tercatat hadir pada sesi ini (Scan QR hanya berlaku 1 kali).'
+            });
+            return;
+        }
+
+        inFlightTickets.add(ticketNumber);
         const verifyUrl = CHECKIN_TEMPLATE_URL.replace('__TICKET__', encodeURIComponent(ticketNumber));
 
         fetch(verifyUrl, {
@@ -161,12 +176,20 @@
             cache: 'no-store'
         })
         .then(function (res) { return res.json(); })
-        .then(function (data) { showFeedback(data); })
+        .then(function (data) {
+            if (data && data.success && data.ticket) {
+                recordedTickets.add(data.ticket);
+            }
+            showFeedback(data);
+        })
         .catch(function () {
             showFeedback({
                 success: false,
                 message: 'Gagal menghubungi server atau kode tiket tidak ditemukan.'
             });
+        })
+        .finally(function () {
+            inFlightTickets.delete(ticketNumber);
         });
     }
 
@@ -215,8 +238,16 @@
 
             if (emptyElement) emptyElement.remove();
 
+            // Pastikan setiap tiket hanya tercatat 1 kali di daftar log pindaian
+            const ticketKey = String(data.ticket || '');
+            const alreadyInLog = ticketKey && logsContainer.querySelector('[data-ticket-log="' + CSS.escape(ticketKey) + '"]');
+            if (data.skip_log || alreadyInLog) {
+                return;
+            }
+
             const timeString = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             const logItem = document.createElement('div');
+            if (ticketKey) logItem.setAttribute('data-ticket-log', ticketKey);
             logItem.className = 'p-3 rounded-xl border text-xs flex justify-between items-start ' +
                 (data.already_attended ? 'bg-amber-50/50 border-amber-100' : 'bg-emerald-50/50 border-emerald-100');
 

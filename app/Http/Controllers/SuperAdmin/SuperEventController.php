@@ -451,7 +451,7 @@ public function deleteAttendanceFormSchema($id, $index)
     public function scanCheckin(Request $request, $ticketNumber)
     {
         $registration = EventRegistration::with('event')->where('ticket_number', $ticketNumber)->first();
-        
+
         if (!$registration) {
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json(['success' => false, 'message' => 'Tiket tidak ditemukan untuk event ini.']);
@@ -461,19 +461,32 @@ public function deleteAttendanceFormSchema($id, $index)
 
         $name = $registration->user ? $registration->user->name : $registration->guest_name;
 
-        if ($registration->attended_at) {
+        // Atomic single-scan check-in: hanya boleh tercatat 1 kali
+        $markedNow = EventRegistration::where('id', $registration->id)
+            ->whereNull('attended_at')
+            ->update(['attended_at' => now()]);
+
+        if ($markedNow === 0) {
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
                     'already_attended' => true,
                     'name' => $name,
                     'ticket' => $ticketNumber,
-                    'message' => "Tiket {$ticketNumber} atas nama {$name} sudah melakukan absensi sebelumnya."
+                    'attended_at' => optional($registration->attended_at)->format('H:i:s'),
+                    'message' => "Tiket {$ticketNumber} atas nama {$name} sudah melakukan absensi sebelumnya (Scan QR hanya berlaku 1 kali)."
                 ]);
             }
-        } else {
-            $registration->update(['attended_at' => now()]);
+
+            return view('superadmin.event.scan-success', [
+                'registration' => $registration,
+                'name' => $name,
+                'event' => $registration->event,
+                'alreadyAttended' => true,
+            ]);
         }
+
+        $registration->refresh();
 
         $certResult = null;
         $event = $registration->event;

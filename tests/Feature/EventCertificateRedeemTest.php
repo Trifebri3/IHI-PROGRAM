@@ -77,8 +77,22 @@ class EventCertificateRedeemTest extends TestCase
             ]);
 
         $reg->refresh();
-        $this->assertNotNull($reg->attended_at);
+        $firstAttendedAt = $reg->attended_at;
+        $this->assertNotNull($firstAttendedAt);
         $this->assertNull($reg->certificate_token);
+
+        // Scan kedua kali harus ditolak sebagai already_attended dan waktu hadir tetap 1 kali
+        $second = $this->actingAs($admin)
+            ->getJson(route('superadmin.events.scan-checkin', $reg->ticket_number));
+
+        $second->assertOk()
+            ->assertJson([
+                'success' => true,
+                'already_attended' => true,
+            ]);
+
+        $reg->refresh();
+        $this->assertEquals($firstAttendedAt->timestamp, $reg->attended_at->timestamp);
     }
 
     public function test_admin_toggle_opens_certificate_release_and_token_redeem_works(): void
