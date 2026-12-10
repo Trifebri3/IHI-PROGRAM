@@ -165,15 +165,28 @@ class AlumniApiController extends Controller
                 ->groupBy(fn ($p) => $p->registration?->user_id)
             : collect();
 
-        $items = $users->map(function ($user) use ($userAlumniByUser, $piagamsByUser) {
+        $registrationsByUser = \App\Models\Registration::with('program:id,name')
+            ->whereIn('user_id', $allUserIds)
+            ->whereNotNull('final_id_number')
+            ->where('final_id_number', '!=', '')
+            ->get()
+            ->groupBy('user_id');
+
+        $items = $users->map(function ($user) use ($userAlumniByUser, $piagamsByUser, $registrationsByUser) {
+            $nipByProgramId = $registrationsByUser->get($user->id, collect())
+                ->pluck('final_id_number', 'program_id')
+                ->all();
+
             $programs = [];
             foreach ($userAlumniByUser->get($user->id, collect()) as $ua) {
                 $progName = $ua->alumniProgram?->program?->name ?? $ua->alumniProgram?->name;
+                $pid = $ua->alumniProgram?->program_id;
                 if ($progName) {
                     $programs[$progName] = [
-                        'program_id' => $ua->alumniProgram?->program_id,
+                        'program_id' => $pid,
                         'program_name' => $progName,
                         'batch' => (string) ($ua->alumniProgram?->year ?? ''),
+                        'nomor_induk' => $pid ? ($nipByProgramId[$pid] ?? null) : null,
                     ];
                 }
             }
@@ -184,9 +197,12 @@ class AlumniApiController extends Controller
                         'program_id' => $piagam->program_id,
                         'program_name' => $progName,
                         'batch' => (string) ($piagam->registration?->batch ?? ''),
+                        'nomor_induk' => $piagam->registration?->final_id_number ?? ($nipByProgramId[$piagam->program_id] ?? null),
                     ];
                 }
             }
+
+            $allNips = collect($nipByProgramId)->filter()->unique()->values()->all();
 
             $userProfile = $user->userProfile;
             $profile = $user->alumniProfile;
@@ -197,7 +213,7 @@ class AlumniApiController extends Controller
                 'email' => $user->email,
                 'avatar' => AuthController::resolveAvatarUrl($user),
                 'role' => AuthController::resolveUserRole($user),
-                'alumni_number' => $profile?->alumni_number,
+                'nomor_induk_list' => $allNips,
                 'bio' => $profile?->bio,
                 'province' => $userProfile?->province ?? $userProfile?->provinsi ?? null,
                 'city' => $userProfile?->city ?? $userProfile?->kota ?? null,

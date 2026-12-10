@@ -67,6 +67,23 @@ class SuperAlumniController extends Controller
 
         $alumniList = $alumniQuery->paginate(20)->withQueryString();
 
+        $userIds = $alumniList->pluck('user_id')->unique()->values();
+        $nipsByUser = \App\Models\Registration::with('program:id,name')
+            ->whereIn('user_id', $userIds)
+            ->whereNotNull('final_id_number')
+            ->where('final_id_number', '!=', '')
+            ->get()
+            ->groupBy('user_id');
+
+        $piagamCountByUser = collect();
+        if (class_exists(PiagamCertificate::class)) {
+            $piagamCountByUser = PiagamCertificate::with('registration:id,user_id')
+                ->whereHas('registration', fn ($rq) => $rq->whereIn('user_id', $userIds))
+                ->get()
+                ->groupBy(fn ($p) => $p->registration?->user_id)
+                ->map->count();
+        }
+
         $verificationRequests = AlumniVerificationRequest::with(['user', 'alumniProgram'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->latest()
@@ -88,6 +105,8 @@ class SuperAlumniController extends Controller
 
         return view('superadmin.alumni.index', compact(
             'alumniList',
+            'nipsByUser',
+            'piagamCountByUser',
             'verificationRequests',
             'programs',
             'years',
@@ -95,6 +114,49 @@ class SuperAlumniController extends Controller
             'q',
             'programId',
             'year'
+        ));
+    }
+
+    public function show(User $user)
+    {
+        abort_unless(auth()->user()?->hasRole('Super Admin'), 403);
+
+        $user->load(['alumniProfile', 'userProfile']);
+
+        $registrations = \App\Models\Registration::with('program:id,name,start_date')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        $alumniPrograms = UserAlumni::with('alumniProgram.program')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        $piagamCertificates = class_exists(PiagamCertificate::class)
+            ? PiagamCertificate::with(['program:id,name', 'registration:id,user_id,final_id_number,batch'])
+                ->whereHas('registration', fn ($q) => $q->where('user_id', $user->id))
+                ->latest()
+                ->get()
+            : collect();
+
+        $alumniCertificates = AlumniCertificate::with('alumniProgram.program')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        $verificationRequests = AlumniVerificationRequest::with('alumniProgram')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get();
+
+        return view('superadmin.alumni.show', compact(
+            'user',
+            'registrations',
+            'alumniPrograms',
+            'piagamCertificates',
+            'alumniCertificates',
+            'verificationRequests'
         ));
     }
 
@@ -221,7 +283,7 @@ class SuperAlumniController extends Controller
     {
         abort_unless(auth()->user()?->hasRole('Super Admin'), 403);
 
-        $rows = UserAlumni::with(['user.alumniProfile', 'alumniProgram.program'])
+        $rows = UserAlumni::with(['user.registrations', 'alumniProgram.program'])
             ->where('verification_status', 'approved')
             ->whereHas('user', fn ($uq) => $uq->whereDoesntHave('roles', fn ($rq) => $rq->whereIn('name', ['Super Admin', 'Admin Program'])))
             ->orderBy('user_id')
@@ -231,11 +293,16 @@ class SuperAlumniController extends Controller
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['User ID', 'NIA', 'Nama', 'Email', 'Program', 'Tahun', 'Status Verifikasi']);
+            fputcsv($out, ['User ID', 'Nomor Induk Program (NIP)', 'Nama', 'Email', 'Program', 'Tahun', 'Status Verifikasi']);
             foreach ($rows as $row) {
+                $nips = $row->user?->registrations
+                    ?->pluck('final_id_number')
+                    ->filter()
+                    ->unique()
+                    ->implode(' | ') ?: '-';
                 fputcsv($out, [
                     $row->user_id,
-                    $row->user?->alumniProfile?->alumni_number ?? '-',
+                    $nips,
                     $row->user?->name ?? '-',
                     $row->user?->email ?? '-',
                     $row->alumniProgram?->program?->name ?? $row->alumniProgram?->name ?? '-',

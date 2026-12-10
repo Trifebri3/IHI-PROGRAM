@@ -336,6 +336,7 @@ Route::prefix('superadmin')
         Route::post('/alumni/verifications/{id}/process', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'processVerification'])->name('alumni.verifications.process');
         Route::delete('/alumni/{userAlumni}', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'revoke'])->name('alumni.revoke');
         Route::get('/alumni/export', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'exportCsv'])->name('alumni.export');
+        Route::get('/alumni/{user}', [\App\Http\Controllers\SuperAdmin\SuperAlumniController::class, 'show'])->name('alumni.show');
         Route::post('/public-highlights/store', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'store'])->name('public-highlights.store');
         Route::post('/public-highlights/{id}/toggle', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'toggle'])->name('public-highlights.toggle');
         Route::delete('/public-highlights/{id}/delete', [\App\Http\Controllers\SuperAdmin\PublicHighlightController::class, 'destroy'])->name('public-highlights.delete');

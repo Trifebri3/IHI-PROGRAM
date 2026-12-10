@@ -131,12 +131,28 @@
                                     @if($vr->legacy_year) ({{ $vr->legacy_year }}) @endif
                                 </div>
                                 @if($vr->notes)
-                                    <div class="text-[11px] text-slate-600 mt-0.5">{{ $vr->notes }}</div>
+                                    <div class="text-[11px] text-slate-600 mt-0.5 line-clamp-1">{{ $vr->notes }}</div>
                                 @endif
                             </div>
 
-                            @if($vr->status === 'pending')
-                                <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button"
+                                        onclick="openVerificationDetail({{ json_encode([
+                                            'id' => $vr->id,
+                                            'name' => $vr->user?->name ?? 'User #' . $vr->user_id,
+                                            'email' => $vr->user?->email ?? '-',
+                                            'program' => $vr->alumniProgram?->name ?? $vr->legacy_program_name ?? 'Program IHI',
+                                            'year' => $vr->legacy_year ?? '-',
+                                            'status' => $vr->status,
+                                            'notes' => $vr->notes ?? '-',
+                                            'admin_notes' => $vr->admin_notes ?? '-',
+                                            'doc_url' => $vr->certificate_scan_path ? \Illuminate\Support\Facades\Storage::url($vr->certificate_scan_path) : null,
+                                            'created_at' => optional($vr->created_at)->format('d M Y H:i'),
+                                        ]) }})"
+                                        class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer">
+                                    Detail
+                                </button>
+                                @if($vr->status === 'pending')
                                     <form action="{{ route('superadmin.alumni.verifications.process', $vr->id) }}" method="POST">
                                         @csrf
                                         <input type="hidden" name="action" value="approve">
@@ -151,8 +167,8 @@
                                             Tolak
                                         </button>
                                     </form>
-                                </div>
-                            @endif
+                                @endif
+                            </div>
                         </div>
                     @endforeach
                 </div>
@@ -169,7 +185,7 @@
             </div>
 
             <form method="GET" action="{{ route('superadmin.alumni.index') }}" class="flex flex-wrap items-center gap-2 text-xs">
-                <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama, email, atau NIA..."
+                <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama, email, atau NIP..."
                        class="px-3 py-2 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none">
                 <select name="program_id" class="px-3 py-2 rounded-xl border border-slate-200 bg-white">
                     <option value="">Semua Program</option>
@@ -195,34 +211,57 @@
                 <thead>
                     <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400">
                         <th class="py-3 px-3">Alumni</th>
-                        <th class="py-3 px-3">NIA</th>
+                        <th class="py-3 px-3">Nomor Induk Program (NIP)</th>
                         <th class="py-3 px-3">Program</th>
-                        <th class="py-3 px-3">Tahun</th>
+                        <th class="py-3 px-3">Piagam</th>
                         <th class="py-3 px-3">Metode</th>
                         <th class="py-3 px-3 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($alumniList as $row)
+                        @php
+                            $userNips = $nipsByUser->get($row->user_id, collect());
+                            $piagamTotal = $piagamCountByUser->get($row->user_id, 0);
+                        @endphp
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-3 px-3">
                                 <div class="font-bold text-slate-900">{{ $row->user?->name ?? 'User #' . $row->user_id }}</div>
                                 <div class="text-[11px] text-slate-500">{{ $row->user?->email }}</div>
                             </td>
-                            <td class="py-3 px-3 font-mono font-bold text-emerald-800">
-                                {{ $row->user?->alumniProfile?->alumni_number ?? '-' }}
+                            <td class="py-3 px-3">
+                                @if($userNips->isEmpty())
+                                    <span class="text-slate-400">-</span>
+                                @else
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach($userNips as $nipReg)
+                                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono font-bold text-[10px] text-emerald-800" title="{{ $nipReg->program?->name }}">
+                                                {{ $nipReg->final_id_number }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3 px-3 font-semibold text-slate-800">
                                 {{ $row->alumniProgram?->program?->name ?? $row->alumniProgram?->name ?? '-' }}
+                                <div class="text-[10px] text-slate-400">Tahun {{ $row->alumniProgram?->year ?? '-' }}</div>
                             </td>
-                            <td class="py-3 px-3 text-slate-600">{{ $row->alumniProgram?->year ?? '-' }}</td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                                    {{ $piagamTotal }} Piagam
+                                </span>
+                            </td>
                             <td class="py-3 px-3">
                                 @php $method = $row->extra_info['method'] ?? 'verified'; @endphp
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase">
                                     {{ str_replace('_', ' ', $method) }}
                                 </span>
                             </td>
-                            <td class="py-3 px-3 text-right">
+                            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+                                <a href="{{ route('superadmin.alumni.show', $row->user_id) }}"
+                                   class="inline-block px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px]">
+                                    Detail &amp; Piagam
+                                </a>
                                 <form action="{{ route('superadmin.alumni.revoke', $row->id) }}" method="POST" onsubmit="return confirm('Cabut status alumni pada program ini?');" class="inline">
                                     @csrf
                                     @method('DELETE')
@@ -249,4 +288,50 @@
     </div>
 
 </div>
+
+{{-- Modal Detail Pengajuan Verifikasi --}}
+<div id="verification-detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="text-base font-extrabold text-slate-900">Detail Pengajuan Verifikasi Alumni</h3>
+            <button type="button" onclick="document.getElementById('verification-detail-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">&times;</button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+            <div><span class="text-slate-400">Nama:</span> <strong id="vd-name" class="text-slate-900"></strong></div>
+            <div><span class="text-slate-400">Email:</span> <strong id="vd-email" class="text-slate-800"></strong></div>
+            <div><span class="text-slate-400">Program / Tahun:</span> <strong id="vd-program" class="text-emerald-800"></strong></div>
+            <div><span class="text-slate-400">Tanggal Pengajuan:</span> <span id="vd-date" class="text-slate-600"></span></div>
+            <div><span class="text-slate-400">Status:</span> <span id="vd-status" class="font-bold uppercase"></span></div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase text-slate-400 mb-1">Catatan Peserta</div>
+                <p id="vd-notes" class="text-slate-700"></p>
+            </div>
+            <div id="vd-doc-wrap" class="hidden">
+                <a id="vd-doc-link" href="#" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white font-bold hover:bg-emerald-800">
+                    Buka Bukti Sertifikat / Dokumen &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openVerificationDetail(data) {
+    document.getElementById('vd-name').textContent = data.name;
+    document.getElementById('vd-email').textContent = data.email;
+    document.getElementById('vd-program').textContent = data.program + ' (' + data.year + ')';
+    document.getElementById('vd-date').textContent = data.created_at || '-';
+    document.getElementById('vd-status').textContent = data.status;
+    document.getElementById('vd-notes').textContent = data.notes;
+    const docWrap = document.getElementById('vd-doc-wrap');
+    const docLink = document.getElementById('vd-doc-link');
+    if (data.doc_url) {
+        docLink.href = data.doc_url;
+        docWrap.classList.remove('hidden');
+    } else {
+        docWrap.classList.add('hidden');
+    }
+    document.getElementById('verification-detail-modal').classList.remove('hidden');
+}
+</script>
 @endsection
