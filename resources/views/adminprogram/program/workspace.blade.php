@@ -15,9 +15,9 @@
     <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4"
          style="border-top: 4px solid {{ $program->resolved_theme_color }};">
         <div>
-            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md uppercase tracking-wide">Operational Workspace (Native Engine)</span>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md uppercase tracking-wide">Workspace Pengelolaan Program</span>
             <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight mt-2">{{ $program->name }}</h1>
-            <p class="text-xs text-slate-400 mt-1">Gubernansi alur bertingkat dan pembuatan formulir dinamis murni Controller.</p>
+            <p class="text-xs text-slate-500 mt-1">Pusat kendali untuk mengatur tahapan seleksi, formulir berkas peserta, penilaian kelulusan, pengumuman, hingga piagam.</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <form id="ws-theme-form" action="{{ route('adminprogram.programs.theme_color', $program->id) }}" method="POST"
@@ -66,26 +66,65 @@
     <!-- Master Session Alert Handle -->
     @if(session('success'))
         <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm font-semibold shadow-sm flex items-center">
-            <span> {{ session('success') }}</span>
+            <span>{{ session('success') }}</span>
         </div>
     @endif
 
     @if($errors->any())
         <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-medium space-y-1 shadow-sm">
-            <span class="font-bold block mb-1">️ Terjadi Kendala Input Data:</span>
+            <span class="font-bold block mb-1">Terjadi Kendala Input Data:</span>
             <ul class="list-disc pl-4 space-y-0.5">
                 @foreach($errors->all() as $err) <li>{{ $err }}</li> @endforeach
             </ul>
         </div>
     @endif
 
+    <!-- PANDUAN ALUR KERJA & NAVIGASI CEPAT -->
+    <div class="bg-white p-5 rounded-2xl border border-emerald-100 shadow-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">Panduan Alur Kerja Admin (Acuan Cepat)</h2>
+            <span class="text-[11px] text-slate-500">Klik salah satu langkah di bawah untuk langsung menuju bagiannya.</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <a href="#section-tahapan" class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition block">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">1</span>
+                    <span class="text-xs font-extrabold text-slate-800">Atur Tahapan Seleksi</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Buat urutan tahap (misal: Administrasi, Wawancara), jadwal buka-tutup, dan pesan lolos/gagal.</p>
+            </a>
+            <a href="#form-builder-workspace" class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition block">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">2</span>
+                    <span class="text-xs font-extrabold text-slate-800">Desain Formulir Tahap</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Klik tombol <strong>Kelola Form</strong> pada tahap di langkah 1 untuk menambah, mengubah, atau menghapus pertanyaan berkas.</p>
+            </a>
+            <a href="#section-review-peserta" class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition block">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">3</span>
+                    <span class="text-xs font-extrabold text-slate-800">Periksa &amp; Luluskan Peserta</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Lihat jawaban/berkas yang dikirim pendaftar, lalu tentukan status Lolos ke tahap berikutnya atau Tidak Lolos.</p>
+            </a>
+            <a href="#section-menu-kontrol" class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-emerald-50/60 hover:border-emerald-300 transition block">
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">4</span>
+                    <span class="text-xs font-extrabold text-slate-800">Pengaturan Lanjutan</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">Atur Biodata Wajib Awal, E-Raport, Pengumuman, Pos GTU, Rekapan Excel/PDF, Kelompok, dan Piagam.</p>
+            </a>
+        </div>
+    </div>
+
     <!-- ROW GRID 1: MANAGEMENT TAHAPAN STAGES -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div id="section-tahapan" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         <!-- PANEL KIRI: Form Create ATAU Edit Stage -->
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-emerald-50 h-fit">
-            <div class="flex items-center space-x-2 pb-3 border-b mb-4">
-                <span class="text-sm font-bold text-slate-800">{{ $editingStage ? 'Ubah Atribut Tahapan' : 'Buat Tahapan Baru' }}</span>
+            <div class="pb-3 border-b mb-4">
+                <span class="text-sm font-bold text-slate-800 block">{{ $editingStage ? 'Ubah Atribut Tahapan' : '1. Buat Tahapan Seleksi Baru' }}</span>
+                <p class="text-[11px] text-slate-500 mt-1">Tambahkan tahap seleksi beserta jadwal dan template pesan otomatis jika peserta dinyatakan lolos atau gagal.</p>
             </div>
 
             <form id="form-stage" action="{{ $editingStage ? route('adminprogram.workspace.stage.update', [$program->id, $editingStage->id]) : route('adminprogram.workspace.stage.store', $program->id) }}" method="POST" class="space-y-4">
@@ -133,10 +172,13 @@
 
         <!-- PANEL KANAN: Daftar Rangkaian Alur / Timeline -->
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2 space-y-4">
-            <h4 class="text-sm font-bold text-slate-800 flex items-center">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-2"></span>
-                Struktur Urutan Rangkaian Program
-            </h4>
+            <div>
+                <h4 class="text-sm font-bold text-slate-800 flex items-center">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 mr-2"></span>
+                    Urutan Tahapan Seleksi Program
+                </h4>
+                <p class="text-[11px] text-slate-500 mt-1">Klik <strong>Kelola Form</strong> untuk mengatur pertanyaan/upload berkas di tahap tersebut, ikon <strong>Gembok</strong> untuk mengunci pengisian peserta, atau ikon <strong>Pensil</strong> untuk mengubah nama/jadwal tahap.</p>
+            </div>
 
             @if($stages->isEmpty())
                 <p class="text-xs text-slate-400 italic text-center py-10 bg-slate-50 rounded-xl border border-dashed">Belum ada rangkaian tahapan alur yang dibentuk.</p>
@@ -158,13 +200,14 @@
                                     @endif
                                 </h5>
                                 <span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded mt-1.5 inline-block shadow-3xs">
-                                    ⏱️ {{ date('d M Y', strtotime($stg->start_date)) }} s/d {{ date('d M Y', strtotime($stg->end_date)) }}
+                                    Jadwal: {{ date('d M Y', strtotime($stg->start_date)) }} s/d {{ date('d M Y', strtotime($stg->end_date)) }}
                                 </span>
                             </div>
 
                             <div class="flex items-center space-x-1.5">
-                                <a href="{{ route('adminprogram.programs.workspace', [$program->id, 'manage_stage_id' => $stg->id]) }}#form-builder-workspace" class="px-3 py-1.5 bg-gradient-to-r {{ ($managingStage && $managingStage->id === $stg->id) ? 'from-slate-700 to-slate-800' : 'from-emerald-600 to-emerald-700' }} text-white text-xs font-bold rounded-xl transition flex items-center shadow-xs">
-                                    ️ Kelola Form ({{ count($stg->form_schema ?? []) }})
+                                <a href="{{ route('adminprogram.programs.workspace', [$program->id, 'manage_stage_id' => $stg->id]) }}#form-builder-workspace" class="px-3 py-1.5 bg-gradient-to-r {{ ($managingStage && $managingStage->id === $stg->id) ? 'from-slate-700 to-slate-800' : 'from-emerald-600 to-emerald-700' }} text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-xs">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/></svg>
+                                    <span>Kelola Form ({{ count($stg->form_schema ?? []) }})</span>
                                 </a>
 
                                 <form action="{{ route('adminprogram.workspace.stage.toggle_lock', [$program->id, $stg->id]) }}" method="POST" class="inline">
@@ -198,11 +241,14 @@
     </div>
 
     <!-- PANEL TENGAH: DAFTAR REVIEW DOKUMEN & KELULUSAN PESERTA (DENGAN PAGINATION) -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-2 border-b">
-            <div class="flex items-center space-x-2">
-                <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-                <h3 class="text-sm font-bold text-slate-800">Daftar Review Dokumen & Kelulusan Peserta</h3>
+    <div id="section-review-peserta" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 pb-3 border-b">
+            <div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                    <h3 class="text-sm font-bold text-slate-800">3. Daftar Review Dokumen &amp; Kelulusan Peserta</h3>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Tab <strong>Sedang Proses</strong> berisi peserta yang sudah mengirim berkas dan menunggu penilaian Anda. Tab <strong>Draf Pengisian</strong> untuk peserta yang belum selesai mengisi.</p>
             </div>
             
             <!-- Tabs -->
@@ -213,7 +259,7 @@
                 </a>
                 <a href="{{ request()->fullUrlWithQuery(['tab' => 'draft', 'page' => null]) }}" 
                    class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase tracking-wider {{ request('tab') === 'draft' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-650' }}">
-                   ️ Draf Pengisian ({{ $draftCount }})
+                    Draf Pengisian ({{ $draftCount }})
                 </a>
                 <a href="{{ request()->fullUrlWithQuery(['tab' => 'reviewed', 'page' => null]) }}" 
                    class="px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase tracking-wider {{ request('tab') === 'reviewed' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-400 hover:text-slate-650' }}">
@@ -412,12 +458,13 @@
                 }
             }">
                 <!-- Workspace Form Header -->
-                <div class="border-b pb-3 flex justify-between items-center">
+                <div class="border-b pb-3 flex justify-between items-start gap-4">
                     <div>
-                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded uppercase font-mono">Stage Form Builder Workspace</span>
+                        <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded uppercase font-mono">2. Desainer Formulir Tahapan</span>
                         <h4 class="text-sm font-bold text-slate-800 mt-1">Form Desainer Tahap: <span class="text-emerald-700 font-extrabold">{{ $managingStage->name }}</span></h4>
+                        <p class="text-[11px] text-slate-500 mt-1">Atur pertanyaan atau upload berkas yang wajib diisi peserta pada tahap ini. Klik <strong>Edit</strong> untuk mengubah pertanyaan yang sudah ada, atau tambah pertanyaan baru di form bagian bawah.</p>
                     </div>
-                    <a href="{{ route('adminprogram.programs.workspace', $program->id) }}" class="text-xs text-slate-400 hover:text-slate-600 font-bold"> Sembunyikan Workspace</a>
+                    <a href="{{ route('adminprogram.programs.workspace', $program->id) }}" class="text-xs text-slate-400 hover:text-slate-600 font-bold shrink-0">Sembunyikan Workspace</a>
                 </div>
 
                 <!-- List Field Terpasang -->
@@ -648,73 +695,90 @@
     </div>
 
     <!-- MENU KONTROL & KONFIGURASI PROGRAM -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm mt-6">
-        <div class="flex items-center space-x-2 mb-4 pb-2 border-b">
-            <span class="text-emerald-600 text-lg">️</span>
-            <h3 class="text-sm font-bold text-slate-800">Menu Kontrol &amp; Konfigurasi Program</h3>
+    <div id="section-menu-kontrol" class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm mt-6">
+        <div class="mb-4 pb-3 border-b">
+            <div class="flex items-center space-x-2">
+                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
+                <h3 class="text-sm font-bold text-slate-800">4. Menu Kontrol &amp; Konfigurasi Program</h3>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1">Klik salah satu kartu di bawah untuk membuka atau menutup panel pengaturannya.</p>
         </div>
         
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Card 1: Gatekeeper -->
             <button type="button" id="btn-gatekeeper" onclick="toggleProgramPanel('gatekeeper')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                <span class="text-2xl p-2 bg-emerald-50 rounded-lg group-hover:bg-emerald-100 transition">️</span>
+                <span class="p-2 bg-emerald-50 text-emerald-700 rounded-lg group-hover:bg-emerald-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Form Biodata Wajib</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Konfigurasi biodata &amp; gatekeeper peserta.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Syarat biodata awal sebelum peserta bisa masuk ke dashboard program.</p>
                 </div>
             </button>
 
             <!-- Card 2: Academic Transcripts -->
             <button type="button" id="btn-academic" onclick="toggleProgramPanel('academic')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                
+                <span class="p-2 bg-sky-50 text-sky-700 rounded-lg group-hover:bg-sky-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Rancangan E-Raport</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Beban JP &amp; kriteria penilaian raport.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Atur beban Jam Pelajaran (JP) dan komponen nilai kelulusan.</p>
                 </div>
             </button>
 
             <!-- Card 3: Broadcasting Engine -->
             <button type="button" id="btn-broadcasting" onclick="toggleProgramPanel('broadcasting')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                
+                <span class="p-2 bg-amber-50 text-amber-700 rounded-lg group-hover:bg-amber-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.282m3.102.069a18.03 18.03 0 01-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 018.835 2.535M10.34 6.66a23.847 23.847 0 008.835-2.535m0 0A23.74 23.74 0 0018.795 3m.38 1.125a23.91 23.91 0 011.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 001.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 010 3.46"/></svg>
+                </span>
                 <div>
-                    <h5 class="text-xs font-bold text-slate-800">Broadcasting Engine</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Siarkan pengumuman &amp; broadcast email.</p>
+                    <h5 class="text-xs font-bold text-slate-800">Pengumuman &amp; Broadcast</h5>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Kirim instruksi ke dashboard peserta dan broadcast email massal.</p>
                 </div>
             </button>
 
             <!-- Card 4: Pos Pelayanan GTU -->
             <button type="button" id="btn-gtu" onclick="toggleProgramPanel('gtu')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                
+                <span class="p-2 bg-indigo-50 text-indigo-700 rounded-lg group-hover:bg-indigo-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Pos Pelayanan GTU</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Kelola pertanyaan &amp; email GTU.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Jawab pertanyaan/konsultasi peserta dan atur email layanan.</p>
                 </div>
             </button>
 
             <!-- Card 5: Rekapan & Ekspor -->
             <button type="button" id="btn-recap" onclick="toggleProgramPanel('recap')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                
+                <span class="p-2 bg-teal-50 text-teal-700 rounded-lg group-hover:bg-teal-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Rekapan &amp; Ekspor</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Rekap tahap/peserta, cetak PDF &amp; Excel.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Unduh rekap jawaban peserta ke PDF atau Excel per tahap.</p>
                 </div>
             </button>
 
             <!-- Card 6: Pemeriksaan & Kelompok -->
             <button type="button" id="btn-checking" onclick="toggleProgramPanel('checking')" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer focus:outline-none w-full">
-                
+                <span class="p-2 bg-violet-50 text-violet-700 rounded-lg group-hover:bg-violet-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Pemeriksaan &amp; Kelompok</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Batch pemeriksaan, kelompok peserta, &amp; summary.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Kelompokkan peserta/batch dan percepat pemeriksaan berkas.</p>
                 </div>
             </button>
 
             <!-- Card 7: Sertifikat Piagam -->
             <a href="{{ route('adminprogram.piagam.grades.index', $program->id) }}" class="p-4 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 hover:border-emerald-200 transition text-left flex items-start space-x-3 group cursor-pointer w-full">
-                
+                <span class="p-2 bg-rose-50 text-rose-700 rounded-lg group-hover:bg-rose-100 transition shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z"/></svg>
+                </span>
                 <div>
                     <h5 class="text-xs font-bold text-slate-800">Piagam &amp; Sertifikat</h5>
-                    <p class="text-[10px] text-slate-400 mt-0.5 leading-tight">Penilaian &amp; Generator PDF Piagam.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5 leading-tight">Input nilai akhir dan terbitkan sertifikat/piagam peserta.</p>
                 </div>
             </a>
         </div>
