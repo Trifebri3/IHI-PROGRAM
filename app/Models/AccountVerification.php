@@ -18,6 +18,15 @@ class AccountVerification extends Model
         'verified_at' => 'datetime'
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (AccountVerification $verification) {
+            if ($verification->user_id && ($user = User::find($verification->user_id))) {
+                \App\Services\ForumSyncService::syncUser($user);
+            }
+        });
+    }
+
     /**
      * Graceful Decryption Accessor for NIK
      */
