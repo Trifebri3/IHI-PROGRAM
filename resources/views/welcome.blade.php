@@ -165,7 +165,7 @@
                                     </div>
                                 @else
                                     <div class="w-full h-56 sm:h-64 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex flex-col items-center justify-center text-emerald-600">
-                                        <span class="text-5xl">📅</span>
+                                        <img src="{{ asset('images/icons/task.webp') }}" alt="Agenda Event" width="76" height="76" decoding="async" loading="lazy" class="w-18 h-18 object-contain ihi-icon-interactive">
                                     </div>
                                 @endif
 
@@ -181,12 +181,10 @@
                             <div class="pt-4 border-t border-slate-100 mt-6 flex items-center justify-between gap-3">
                                 <div class="text-[10px] text-slate-500 font-bold uppercase space-y-1 text-left">
                                     <div class="flex items-center gap-1.5">
-                                        <span>📅</span>
-                                        <span>{{ date('d M Y', strtotime($firstEvent->event_date)) }}</span>
+                                        <span>Jadwal: {{ date('d M Y', strtotime($firstEvent->event_date)) }}</span>
                                     </div>
                                     <div class="flex items-center gap-1.5 text-emerald-650">
-                                        <span>📍</span>
-                                        <span>{{ Str::limit($firstEvent->location, 35) }}</span>
+                                        <span>Lokasi: {{ Str::limit($firstEvent->location, 35) }}</span>
                                     </div>
                                 </div>
                                 <a href="{{ route('public.events.show', $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
@@ -216,7 +214,7 @@
                                         </div>
                                     @else
                                         <div class="w-full h-48 sm:h-56 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex flex-col items-center justify-center text-emerald-600">
-                                            <span class="text-4xl">📅</span>
+                                            <img src="{{ asset('images/icons/task.webp') }}" alt="Agenda Event" width="68" height="68" decoding="async" loading="lazy" class="w-16 h-16 object-contain ihi-icon-interactive">
                                         </div>
                                     @endif
 
@@ -232,12 +230,10 @@
                                 <div class="pt-4 border-t border-slate-100 mt-6 flex items-center justify-between gap-3">
                                     <div class="text-[10px] text-slate-500 font-bold uppercase space-y-1 text-left">
                                         <div class="flex items-center gap-1.5">
-                                            <span>📅</span>
-                                            <span>{{ date('d M Y', strtotime($firstEvent->event_date)) }}</span>
+                                            <span>Jadwal: {{ date('d M Y', strtotime($firstEvent->event_date)) }}</span>
                                         </div>
                                         <div class="flex items-center gap-1.5 text-emerald-650">
-                                            <span>📍</span>
-                                            <span>{{ Str::limit($firstEvent->location, 30) }}</span>
+                                            <span>Lokasi: {{ Str::limit($firstEvent->location, 30) }}</span>
                                         </div>
                                     </div>
                                     <a href="{{ route('public.events.show', $firstEvent->id) }}" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 active:scale-95 text-white font-extrabold text-[10px] uppercase tracking-wider rounded-xl shadow-xs transition-all text-center cursor-pointer">
@@ -270,7 +266,7 @@
                                             <span class="px-1.5 py-0.5 rounded text-[7px] font-black uppercase {{ $item->registration_type === 'external' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : ($item->registration_type === 'logged_in' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-255') }}">
                                                 {{ $item->registration_type === 'external' ? 'External' : ($item->registration_type === 'logged_in' ? 'Akun' : 'Umum') }}
                                             </span>
-                                            <span class="text-[9px] text-slate-400 font-semibold truncate">📍 {{ Str::limit($item->location, 35) }}</span>
+                                            <span class="text-[9px] text-slate-400 font-semibold truncate">{{ Str::limit($item->location, 35) }}</span>
                                         </div>
                                     </div>
 
@@ -763,7 +759,7 @@
         <!-- Custom Toast Notification Container -->
         <div id="share-toast" class="fixed bottom-6 right-6 z-50 bg-[#132c23] border border-emerald-500/30 px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-white text-xs font-semibold translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
             <svg class="w-4 h-4 text-emerald-400 fill-current" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
-            <span>Link share motivasi berhasil disalin ke clipboard! 📋</span>
+            <span>Link share motivasi berhasil disalin ke clipboard!</span>
         </div>
 
         <script>

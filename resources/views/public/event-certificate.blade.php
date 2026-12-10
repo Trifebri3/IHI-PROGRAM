@@ -43,7 +43,7 @@
                 <div class="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
                     <div class="text-base sm:text-lg font-extrabold text-emerald-800">{{ $registration->event->title }}</div>
                     <div class="text-xs text-slate-500 font-semibold">
-                        📅 {{ date('d M Y', strtotime($registration->event->event_date)) }} • 📍 {{ $registration->event->location }}
+                        {{ date('d M Y', strtotime($registration->event->event_date)) }} &bull; {{ $registration->event->location }}
                     </div>
                     <div class="pt-2 text-[11px] font-mono text-slate-500">
                         Kode Verifikasi: <strong class="text-emerald-700">{{ $registration->certificate_token }}</strong>

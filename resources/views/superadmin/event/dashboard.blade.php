@@ -21,7 +21,7 @@
             </div>
             <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ $event->title }}</h1>
             <p class="text-xs text-slate-500">
-                📅 {{ date('d M Y', strtotime($event->event_date)) }} • ⏱️ {{ $event->event_time }} WIB • 📍 {{ $event->location }}
+                Tanggal: {{ date('d M Y', strtotime($event->event_date)) }} &bull; Pukul {{ $event->event_time }} WIB &bull; Lokasi: {{ $event->location }}
             </p>
         </div>
 
@@ -30,7 +30,7 @@
                 Lihat Halaman Publik ↗
             </a>
             <a href="{{ route('superadmin.events.scanner', $event->id) }}" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition shadow-sm">
-                📷 Scanner QR Check-In
+                Scanner QR Check-In
             </a>
             <a href="{{ route('superadmin.events.index') }}" class="inline-flex items-center px-3.5 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold rounded-xl transition">
                 &larr; Daftar Event
@@ -105,17 +105,17 @@
                     <form action="{{ route('superadmin.events.invitations.send', $event->id) }}" method="POST">
                         @csrf
                         <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer">
-                            ✉️ Kirim Undangan Email
+                            Kirim Undangan Email
                         </button>
                     </form>
                     <form action="{{ route('superadmin.events.certificate.bulk_share', $event->id) }}" method="POST">
                         @csrf
                         <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold uppercase tracking-wider transition cursor-pointer">
-                            🚀 Auto-Share Piagam Hadir
+                            Auto-Share Piagam Hadir
                         </button>
                     </form>
                     <a href="{{ route('superadmin.events.recap.print', $event->id) }}" target="_blank" class="px-3.5 py-2 bg-slate-800 hover:bg-black text-white font-extrabold rounded-xl text-[11px] transition uppercase tracking-wider">
-                        🖨️ Cetak Rekap
+                        Cetak Rekap
                     </a>
                 </div>
             </div>
@@ -142,7 +142,7 @@
                                         <div class="font-bold text-slate-900 text-sm">{{ $sub->guest_name }}</div>
                                         <div class="text-[11px] text-slate-500">{{ $sub->guest_email }}</div>
                                         @if($sub->guest_phone)
-                                            <div class="text-[11px] text-slate-500">📱 {{ $sub->guest_phone }}</div>
+                                            <div class="text-[11px] text-slate-500">WA: {{ $sub->guest_phone }}</div>
                                         @endif
                                         <span class="inline-block px-2 py-0.5 rounded text-[9px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase mt-1">Peserta Publik</span>
                                     @endif
@@ -596,7 +596,7 @@
 
                 <div class="p-3 rounded-xl border text-center bg-slate-50 border-slate-200 text-xs">
                     @if($event->certificate_template_path)
-                        <span class="text-emerald-700 font-bold block">✅ Template Gambar Aktif</span>
+                        <span class="text-emerald-700 font-bold block">Template Gambar Aktif</span>
                         <a href="{{ asset('storage/' . $event->certificate_template_path) }}" target="_blank" class="text-[11px] text-slate-500 underline">Lihat Template</a>
                     @else
                         <span class="text-slate-500 font-semibold">Menggunakan Piagam Digital Bawaan IHI</span>

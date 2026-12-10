@@ -31,13 +31,13 @@
 
         @if(session('success'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs font-bold animate-fade-in shadow-xs">
-                🎉 {{ session('success') }}
+                {{ session('success') }}
             </div>
         @endif
 
         @if(session('error'))
             <div class="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-bold animate-fade-in shadow-xs">
-                ⚠️ {{ session('error') }}
+                {{ session('error') }}
             </div>
         @endif
 
@@ -78,17 +78,17 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-5 rounded-2xl border border-slate-150 text-xs shadow-3xs">
                         <div class="space-y-1">
                             <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Waktu & Tanggal</span>
-                            <span class="block font-bold text-slate-800 text-sm">📅 {{ date('d M Y', strtotime($event->event_date)) }}</span>
-                            <span class="block text-[10px] text-slate-500 font-semibold mt-0.5">⏱️ {{ $event->event_time }} WIB</span>
+                            <span class="block font-bold text-slate-800 text-sm">{{ date('d M Y', strtotime($event->event_date)) }}</span>
+                            <span class="block text-[10px] text-slate-500 font-semibold mt-0.5">{{ $event->event_time }} WIB</span>
                         </div>
                         <div class="space-y-1">
                             <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Tempat / Lokasi</span>
-                            <span class="block font-bold text-slate-800 text-sm leading-snug">📍 {{ $event->location }}</span>
+                            <span class="block font-bold text-slate-800 text-sm leading-snug">{{ $event->location }}</span>
                         </div>
                         <div class="space-y-1 sm:col-span-2 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <span class="block text-[8px] font-black uppercase text-emerald-700 tracking-widest">Ketersediaan Kuota (Real-Time)</span>
-                                <span id="live-quota-badge" class="block font-black text-emerald-800 text-sm">👥 Terisi {{ $registeredCount }} / {{ $event->quota }} Kuota Peserta</span>
+                                <span id="live-quota-badge" class="block font-black text-emerald-800 text-sm">Terisi {{ $registeredCount }} / {{ $event->quota }} Kuota Peserta</span>
                             </div>
                             <span class="px-3 py-1.5 rounded-xl text-xs font-black {{ ($event->ticket_price ?? 0) > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-100 text-emerald-800' }}">
                                 {{ ($event->ticket_price ?? 0) > 0 ? 'Tiket: Rp ' . number_format($event->ticket_price, 0, ',', '.') : 'Tiket: Gratis' }}
@@ -111,11 +111,11 @@
 
                     @if($isFull && !$alreadyRegistered)
                         <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-bold text-center">
-                            🚫 Mohon maaf, pendaftaran ditutup karena kuota penuh.
+                            Mohon maaf, pendaftaran ditutup karena kuota penuh.
                         </div>
                     @elseif($alreadyRegistered && $myRegistration)
                         <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold text-center space-y-3">
-                            <span class="block">✅ Anda sudah terdaftar dalam event ini!</span>
+                            <span class="block">Anda sudah terdaftar dalam event ini!</span>
                             @if($myRegistration->payment_status === 'pending')
                                 <a href="{{ route('public.events.checkout', $myRegistration->ticket_number) }}" class="block w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold uppercase tracking-wider transition">
                                     Lanjutkan Pembayaran &rarr;
@@ -244,7 +244,7 @@
                                         </div>
 
                                         <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition-all shadow-xs cursor-pointer">
-                                            ⚡ Cari Akun & Daftar Instan
+                                            Cari Akun &amp; Daftar Instan
                                         </button>
                                     </form>
                                 </div>
@@ -253,7 +253,7 @@
                                 <form action="{{ route('public.events.register', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                                     @csrf
                                     <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-800 font-bold space-y-0.5">
-                                        <div>👤 Akun Terdeteksi: <strong>{{ auth()->user()->name }}</strong></div>
+                                        <div>Akun Terdeteksi: <strong>{{ auth()->user()->name }}</strong></div>
                                         <div class="text-[10px] text-emerald-700/80 font-medium">{{ auth()->user()->email }} (data profil disesuaikan otomatis)</div>
                                     </div>
 
@@ -353,7 +353,7 @@
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (json) {
                         if (json && json.data) {
-                            quotaEl.textContent = '👥 Terisi ' + json.data.registered_count + ' / ' + json.data.quota + ' Kuota Peserta';
+                            quotaEl.textContent = 'Terisi ' + json.data.registered_count + ' / ' + json.data.quota + ' Kuota Peserta';
                         }
                     })
                     .catch(function () {});

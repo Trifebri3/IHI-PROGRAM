@@ -25,7 +25,7 @@
 
         @if(session('success'))
             <div class="p-4 bg-emerald-500/20 border border-emerald-500/50 rounded-2xl text-emerald-300 text-xs font-bold text-center">
-                🎉 {{ session('success') }}
+                {{ session('success') }}
             </div>
         @endif
 
@@ -63,14 +63,13 @@
                 </div>
                 <div>
                     <span class="block text-[8px] font-black uppercase text-slate-400">Jadwal Acara</span>
-                    <span class="block font-bold text-slate-800 leading-snug">📅 {{ date('d M Y', strtotime($registration->event->event_date)) }}</span>
+                    <span class="block font-bold text-slate-800 leading-snug">{{ date('d M Y', strtotime($registration->event->event_date)) }}</span>
                 </div>
             </div>
 
             <!-- Event Instructions & Access -->
             <div class="text-xs text-left bg-emerald-50/50 p-4 rounded-xl border border-emerald-100/50 space-y-1.5">
                 <div class="font-extrabold text-emerald-800 flex items-center gap-1">
-                    <span>📍</span>
                     <span>Akses Lokasi / Link:</span>
                 </div>
                 <p class="text-slate-600 font-semibold leading-relaxed">{{ $registration->event->location }}</p>
@@ -79,11 +78,11 @@
             <div class="space-y-2">
                 @if($registration->certificate_token)
                     <a href="{{ route('public.events.certificate', $registration->certificate_token) }}" class="block w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition shadow-md">
-                        🏆 Lihat &amp; Bagikan Piagam Digital &rarr;
+                        Lihat &amp; Bagikan Piagam Digital &rarr;
                     </a>
                 @endif
                 <a href="{{ route('public.events.attendance', $registration->event->id) }}" class="block w-full py-3 bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 text-white rounded-xl font-bold uppercase text-[10px] tracking-wider text-center transition shadow-md shadow-emerald-100">
-                    ✍️ Form Absensi & Evaluasi Acara &rarr;
+                    Form Absensi &amp; Evaluasi Acara &rarr;
                 </a>
                 <a href="/" class="block w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold uppercase text-[9px] tracking-wider text-center transition">
                     Kembali Ke Beranda

@@ -16,7 +16,7 @@
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
             <button type="button" onclick="showEventsView('list')" id="btn-view-list" class="px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer bg-slate-900 text-white">
-                📋 Daftar Acara ({{ count($events) }})
+                Daftar Acara ({{ count($events) }})
             </button>
             <button type="button" onclick="showEventsView('create')" id="btn-view-create" class="px-5 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
                 + Buat Acara Baru
@@ -60,9 +60,9 @@
                             </td>
 
                             <td class="p-3.5 space-y-1">
-                                <div class="font-bold text-slate-800">📅 {{ date('d M Y', strtotime($ev->event_date)) }}</div>
-                                <div class="text-[11px] text-slate-500">⏱️ {{ $ev->event_time }} WIB</div>
-                                <div class="text-[11px] text-emerald-700 font-bold max-w-[200px] truncate">📍 {{ $ev->location }}</div>
+                                <div class="font-bold text-slate-800">{{ date('d M Y', strtotime($ev->event_date)) }}</div>
+                                <div class="text-[11px] text-slate-500">{{ $ev->event_time }} WIB</div>
+                                <div class="text-[11px] text-emerald-700 font-bold max-w-[200px] truncate">{{ $ev->location }}</div>
                             </td>
 
                             <td class="p-3.5 text-center space-y-1.5">

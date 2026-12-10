@@ -73,8 +73,8 @@
                                 <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">{!! strip_tags($event->description) !!}</p>
 
                                 <div class="pt-2 space-y-1 text-[11px] font-semibold text-slate-600">
-                                    <div>📅 {{ date('d M Y', strtotime($event->event_date)) }} • {{ $event->event_time }} WIB</div>
-                                    <div class="truncate">📍 {{ $event->location }}</div>
+                                    <div>Jadwal: {{ date('d M Y', strtotime($event->event_date)) }} &bull; {{ $event->event_time }} WIB</div>
+                                    <div class="truncate">Lokasi: {{ $event->location }}</div>
                                 </div>
                             </div>
                         </div>

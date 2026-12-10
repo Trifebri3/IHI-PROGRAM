@@ -29,7 +29,7 @@
                     </span>
                     <h1 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight">{{ $event->title }}</h1>
                     <p class="text-xs text-slate-500">
-                        📅 {{ date('d M Y', strtotime($event->event_date)) }} ({{ $event->event_time }} WIB) • 📍 {{ $event->location }}
+                        {{ date('d M Y', strtotime($event->event_date)) }} ({{ $event->event_time }} WIB) &bull; {{ $event->location }}
                     </p>
                 </div>
                 <img src="{{ asset('images/icons/task.webp') }}" alt="Form IHI" width="56" height="56" decoding="async" class="w-14 h-14 object-contain shrink-0 ihi-icon-interactive">
@@ -38,7 +38,7 @@
             <div class="p-6 sm:p-8">
                 @if($myRegistration)
                     <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
-                        <p class="text-xs font-bold text-emerald-800">✅ Anda sudah terdaftar melalui Form IHI untuk acara ini.</p>
+                        <p class="text-xs font-bold text-emerald-800">Anda sudah terdaftar melalui Form IHI untuk acara ini.</p>
                         @if($myRegistration->payment_status === 'pending' || $myRegistration->payment_status === 'waiting_approval')
                             <a href="{{ route('public.events.checkout', $myRegistration->ticket_number) }}" class="inline-block px-5 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-black uppercase">
                                 Lanjutkan Pembayaran &rarr;
@@ -51,14 +51,14 @@
                     </div>
                 @elseif($isFull)
                     <div class="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-center text-xs font-bold text-rose-700">
-                        🚫 Mohon maaf, kuota Form IHI untuk acara ini sudah penuh.
+                        Mohon maaf, kuota Form IHI untuk acara ini sudah penuh.
                     </div>
                 @else
                     <form action="{{ route('public.events.register', $event->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
                         @csrf
                         @if(auth()->check())
                             <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1">
-                                <div class="font-black">👤 Akun Terdeteksi: {{ auth()->user()->name }}</div>
+                                <div class="font-black">Akun Terdeteksi: {{ auth()->user()->name }}</div>
                                 <div class="text-[11px] text-emerald-700">{{ auth()->user()->email }} (otomatis terhubung ke E-Tiket &amp; Piagam)</div>
                             </div>
                             <div>
