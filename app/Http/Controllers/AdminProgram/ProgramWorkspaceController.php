@@ -350,11 +350,11 @@ class ProgramWorkspaceController extends Controller
     public function storeFormField(Request $request, $id, $stageId)
     {
         $request->validate([
-            'new_field_name' => 'required|string|max:100',
+            'new_field_name' => 'required|string|max:5000',
             'new_field_type' => 'required|string|in:text,textarea,file,image,dropdown,datetime,options,checkbox,url',
-            'new_field_instruction' => 'nullable|string|max:500',
-            'new_field_placeholder' => 'nullable|string|max:255',
-            'new_field_options' => 'nullable|string|max:1000'
+            'new_field_instruction' => 'nullable|string|max:10000',
+            'new_field_placeholder' => 'nullable|string|max:500',
+            'new_field_options' => 'nullable|string|max:5000'
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
@@ -364,8 +364,8 @@ class ProgramWorkspaceController extends Controller
         
         $optionsArray = [];
         if ($request->filled('new_field_options')) {
-            $optionsArray = array_map('trim', explode(',', $request->new_field_options));
-            $optionsArray = array_filter($optionsArray); // hilangkan string kosong
+            $optionsArray = array_map('trim', preg_split('/[\r\n,]+/', (string) $request->new_field_options, -1, PREG_SPLIT_NO_EMPTY));
+            $optionsArray = array_filter($optionsArray, fn ($v) => $v !== '');
         }
 
         $formItems[] = [
@@ -405,11 +405,11 @@ class ProgramWorkspaceController extends Controller
     public function updateFormField(Request $request, $id, $stageId, $index)
     {
         $request->validate([
-            'field_name' => 'required|string|max:100',
+            'field_name' => 'required|string|max:5000',
             'field_type' => 'required|string|in:text,textarea,file,image,dropdown,datetime,options,checkbox,url',
-            'field_instruction' => 'nullable|string|max:500',
-            'field_placeholder' => 'nullable|string|max:255',
-            'field_options' => 'nullable|string|max:1000'
+            'field_instruction' => 'nullable|string|max:10000',
+            'field_placeholder' => 'nullable|string|max:500',
+            'field_options' => 'nullable|string|max:5000'
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
@@ -421,8 +421,8 @@ class ProgramWorkspaceController extends Controller
 
         $optionsArray = [];
         if ($request->filled('field_options')) {
-            $optionsArray = array_map('trim', explode(',', $request->field_options));
-            $optionsArray = array_filter($optionsArray);
+            $optionsArray = array_map('trim', preg_split('/[\r\n,]+/', (string) $request->field_options, -1, PREG_SPLIT_NO_EMPTY));
+            $optionsArray = array_filter($optionsArray, fn ($v) => $v !== '');
         }
 
         $formItems[$index] = [

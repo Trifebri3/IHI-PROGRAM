@@ -250,10 +250,11 @@
 
                     @elseif($field['type'] === 'dropdown')
                         <select name="{{ $inputName }}"
-                                class="w-full p-2.5 border @error($inputName) border-rose-300 bg-rose-50/10 @else border-slate-200 @enderror rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 text-slate-700 transition shadow-3xs {{ !$isEditable ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-emerald-200' : '' }}"
+                                class="w-full p-2.5 border @error($inputName) border-rose-300 bg-rose-50/10 @else border-slate-200 bg-white @enderror rounded-xl text-sm font-medium focus:ring-2 focus:ring-emerald-500 text-slate-800 cursor-pointer transition shadow-3xs {{ !$isEditable ? 'bg-slate-50 text-slate-400 cursor-not-allowed border-emerald-200' : '' }}"
+                                style="min-height: 44px;"
                                 {{ $isFieldRequired ? 'required' : '' }}
                                 {{ !$isEditable ? 'disabled' : '' }}>
-                            <option value="">-- Pilih salah satu opsi --</option>
+                            <option value="" class="text-slate-500">-- Pilih salah satu opsi --</option>
                             @foreach($field['options'] ?? [] as $opt)
                                 <option value="{{ $opt }}" {{ old($inputName, $prevVal) === $opt ? 'selected' : '' }}>{{ $opt }}</option>
                             @endforeach
@@ -626,8 +627,11 @@
                             restoredCount++;
                         }
                     } else {
-                        if (formData[input.name] !== undefined) {
+                        if (formData[input.name] !== undefined && formData[input.name] !== null) {
                             input.value = formData[input.name];
+                            if (input.tagName === 'SELECT' && input.selectedIndex === -1) {
+                                input.selectedIndex = 0;
+                            }
                             restoredCount++;
                         }
                     }

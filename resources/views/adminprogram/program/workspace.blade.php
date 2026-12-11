@@ -596,7 +596,7 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Bidang / Pertanyaan</label>
-                                    <input type="text" name="field_name" x-model="editName" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required>
+                                    <textarea name="field_name" x-model="editName" rows="2" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required></textarea>
                                 </div>
 
                                 <div>
@@ -632,9 +632,9 @@
 
                             <!-- Options (Shown only for dropdown, options, checkbox) -->
                             <div x-show="showEditOptions" x-transition class="bg-amber-50/20 border border-amber-100 p-4 rounded-xl space-y-1">
-                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Daftar Pilihan Opsi (Pisahkan dengan koma)</label>
-                                <input type="text" name="field_options" x-model="editOptions" placeholder="Cth: Pria, Wanita, Lainnya" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs text-slate-800">
-                                <span class="text-[9px] text-slate-400 block pt-1">Gunakan tanda koma (,) untuk memisahkan pilihan opsi masukan kuesioner.</span>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1">Daftar Pilihan Opsi (Pisahkan dengan koma atau baris baru/Enter)</label>
+                                <textarea name="field_options" x-model="editOptions" rows="2" placeholder="Cth: Ya, saya bersedia, Tidak bersedia" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs text-slate-800"></textarea>
+                                <span class="text-[9px] text-slate-400 block pt-1">Gunakan tanda koma (,) atau Enter untuk memisahkan pilihan opsi kuesioner.</span>
                             </div>
 
                             <!-- Wajib Diisi -->
@@ -666,7 +666,7 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Bidang / Pertanyaan</label>
-                            <input type="text" name="new_field_name" placeholder="Cth: Ukuran Seragam / Surat Bebas Narkoba" class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required>
+                            <textarea name="new_field_name" rows="2" placeholder="Tulis pertanyaan panjang di sini..." class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required></textarea>
                         </div>
 
                         <div>
@@ -710,8 +710,8 @@
                     </div>
 
                     <div id="options_choices_wrapper" class="hidden">
-                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Pilihan / Opsi <span class="text-rose-500">*</span> <span class="text-[9px] text-slate-400 font-normal">(Pisahkan setiap opsi dengan tanda koma, cth: Opsi A, Opsi B, Opsi C)</span></label>
-                        <input type="text" name="new_field_options" id="new_field_options_input" placeholder="Cth: Pria, Wanita" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Pilihan / Opsi <span class="text-rose-500">*</span> <span class="text-[9px] text-slate-400 font-normal">(Pisahkan dengan koma atau baris baru/Enter)</span></label>
+                        <textarea name="new_field_options" id="new_field_options_input" rows="2" placeholder="Cth: Ya, saya bersedia, Tidak bersedia" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs"></textarea>
                     </div>
                 </form>
 
