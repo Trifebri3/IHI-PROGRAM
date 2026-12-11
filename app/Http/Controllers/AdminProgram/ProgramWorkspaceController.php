@@ -300,6 +300,21 @@ class ProgramWorkspaceController extends Controller
             ->with('success', 'Amandemen data tahapan berhasil diperbarui!');
     }
 
+    public function updateStageInstruction(Request $request, $id, $stageId)
+    {
+        $request->validate([
+            'instruction' => 'nullable|string',
+        ]);
+
+        $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
+        $stage->update([
+            'instruction' => $request->instruction,
+        ]);
+
+        return redirect()->to(route('adminprogram.programs.workspace', [$id, 'manage_stage_id' => $stage->id]) . '#form-builder-workspace')
+            ->with('success', 'Deskripsi / Teks Awal Tahapan berhasil disimpan!');
+    }
+
     public function deleteStage($id, $stageId)
     {
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);

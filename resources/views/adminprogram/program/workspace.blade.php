@@ -148,6 +148,13 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 text-slate-700">Deskripsi Formulir / Pengumuman Awal Tahap</label>
+                    <p class="text-[10px] text-slate-400 mb-1">Tampil di bagian atas formulir peserta sebelum mereka mengisi pertanyaan tahap ini (mendukung bold, emoji, list timeline, link, gambar).</p>
+                    <div id="stage-instruction-editor" class="h-36 bg-slate-50/50 rounded-xl text-xs" style="font-size: 11px;">{!! old('instruction', $editingStage ? $editingStage->instruction : '') !!}</div>
+                    <input type="hidden" name="instruction" id="hidden-stage-instruction">
+                </div>
+
+                <div>
                     <label class="block text-xs font-bold uppercase text-slate-500 text-emerald-800">Template Pesan Lolos</label>
                     <div id="pass-announcement-editor" class="h-32 bg-slate-50/50 rounded-xl text-xs" style="font-size: 11px;">{!! old('pass_announcement', $editingStage ? $editingStage->pass_announcement : '') !!}</div>
                     <input type="hidden" name="pass_announcement" id="hidden-pass-announcement">
@@ -462,10 +469,27 @@
                     <div>
                         <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded uppercase font-mono">2. Desainer Formulir Tahapan</span>
                         <h4 class="text-sm font-bold text-slate-800 mt-1">Form Desainer Tahap: <span class="text-emerald-700 font-extrabold">{{ $managingStage->name }}</span></h4>
-                        <p class="text-[11px] text-slate-500 mt-1">Atur pertanyaan atau upload berkas yang wajib diisi peserta pada tahap ini. Klik <strong>Edit</strong> untuk mengubah pertanyaan yang sudah ada, atau tambah pertanyaan baru di form bagian bawah.</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Atur deskripsi pembuka formulir dan pertanyaan/upload berkas yang wajib diisi peserta pada tahap ini.</p>
                     </div>
                     <a href="{{ route('adminprogram.programs.workspace', $program->id) }}" class="text-xs text-slate-400 hover:text-slate-600 font-bold shrink-0">Sembunyikan Workspace</a>
                 </div>
+
+                <!-- Deskripsi Formulir / Pengumuman Awal Tahap -->
+                <form id="form-stage-instruction" action="{{ route('adminprogram.workspace.stage.instruction', [$program->id, $managingStage->id]) }}" method="POST" class="p-4 rounded-2xl bg-emerald-50/40 border border-emerald-200/70 space-y-3">
+                    @csrf
+                    @method('PATCH')
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h5 class="text-xs font-extrabold text-emerald-950">Deskripsi Formulir / Teks Awal / Pengumuman Tahap</h5>
+                            <p class="text-[11px] text-slate-500">Teks ini muncul paling atas saat peserta membuka form tahap <strong>{{ $managingStage->name }}</strong> (contoh: salam pembuka, timeline, panduan pengisian).</p>
+                        </div>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition shrink-0">
+                            Simpan Deskripsi Form
+                        </button>
+                    </div>
+                    <div id="managing-stage-instruction-editor" class="bg-white rounded-xl text-xs" style="min-height: 150px;">{!! $managingStage->instruction ?? '' !!}</div>
+                    <input type="hidden" name="instruction" id="hidden-managing-stage-instruction">
+                </form>
 
                 <!-- List Field Terpasang -->
                 <div class="space-y-2.5">
@@ -1968,7 +1992,21 @@
             ];
 
             // Initialize Quill for Stage Create/Edit Form
-            let quillPass, quillFail;
+            let quillPass, quillFail, quillStageInstruction, quillManagingStageInstruction;
+            if (document.getElementById('stage-instruction-editor')) {
+                quillStageInstruction = new Quill('#stage-instruction-editor', {
+                    theme: 'snow',
+                    placeholder: 'Tulis salam pembuka, timeline, atau deskripsi formulir tahap...',
+                    modules: { toolbar: richToolbarOptions }
+                });
+            }
+            if (document.getElementById('managing-stage-instruction-editor')) {
+                quillManagingStageInstruction = new Quill('#managing-stage-instruction-editor', {
+                    theme: 'snow',
+                    placeholder: 'Tulis salam pembuka, timeline, pengumuman, atau panduan pengisian formulir tahap ini...',
+                    modules: { toolbar: richToolbarOptions }
+                });
+            }
             if (document.getElementById('pass-announcement-editor')) {
                 quillPass = new Quill('#pass-announcement-editor', {
                     theme: 'snow',
@@ -1988,11 +2026,25 @@
             const formStage = document.getElementById('form-stage');
             if (formStage) {
                 formStage.addEventListener('submit', function() {
+                    if (quillStageInstruction) {
+                        const txt = quillStageInstruction.getText().trim();
+                        document.getElementById('hidden-stage-instruction').value = txt === '' ? '' : quillStageInstruction.root.innerHTML;
+                    }
                     if (quillPass) {
                         document.getElementById('hidden-pass-announcement').value = quillPass.root.innerHTML;
                     }
                     if (quillFail) {
                         document.getElementById('hidden-fail-announcement').value = quillFail.root.innerHTML;
+                    }
+                });
+            }
+
+            const formStageInstruction = document.getElementById('form-stage-instruction');
+            if (formStageInstruction) {
+                formStageInstruction.addEventListener('submit', function() {
+                    if (quillManagingStageInstruction) {
+                        const txt = quillManagingStageInstruction.getText().trim();
+                        document.getElementById('hidden-managing-stage-instruction').value = txt === '' ? '' : quillManagingStageInstruction.root.innerHTML;
                     }
                 });
             }

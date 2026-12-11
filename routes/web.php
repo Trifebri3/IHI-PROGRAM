@@ -212,6 +212,7 @@ Route::prefix('adminprogram')
         Route::get('/programs/{id}/workspace', [ProgramWorkspaceController::class, 'show'])->name('programs.workspace');
         Route::post('/programs/{id}/workspace/stage/store', [ProgramWorkspaceController::class, 'storeStage'])->name('workspace.stage.store');
         Route::patch('/programs/{id}/workspace/stage/{stageId}/update', [ProgramWorkspaceController::class, 'updateStage'])->name('workspace.stage.update');
+        Route::patch('/programs/{id}/workspace/stage/{stageId}/instruction', [ProgramWorkspaceController::class, 'updateStageInstruction'])->name('workspace.stage.instruction');
         Route::delete('/programs/{id}/workspace/stage/{stageId}/delete', [ProgramWorkspaceController::class, 'deleteStage'])->name('workspace.stage.delete');
         Route::post('/programs/{id}/workspace/stage/{stageId}/toggle-lock', [ProgramWorkspaceController::class, 'toggleLockStage'])->name('workspace.stage.toggle_lock');
 
