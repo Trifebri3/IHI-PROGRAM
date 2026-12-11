@@ -143,6 +143,7 @@ Route::middleware(['auth', 'verified', 'profile.completed', 'check.profile', 'te
     Route::get('/programs/catalog', [ProgramApplyController::class, 'index'])->name('programs.catalog');
     Route::get('/programs/{id}/apply', [ProgramApplyController::class, 'showApply'])->name('program.apply');
     Route::post('/programs/{id}/apply/store', [ProgramApplyController::class, 'submitApply'])->name('program.apply.store');
+    Route::get('/programs/{id}/apply/submitted', [ProgramApplyController::class, 'showSubmitted'])->name('program.apply.submitted');
     Route::post('/programs/{id}/apply/draft', [ProgramApplyController::class, 'saveDraft'])->name('program.apply.draft');
 
     // Halaman Blocker Pengumuman Khusus (Bebas dari Blocker internal agar tidak looping redirect)

@@ -175,9 +175,10 @@ if ($request->sort === 'soonest') {
         }
         $request->validate($rules, $messages);
 
+        $processedValues = [];
+
         // --- PROSES SIMPAN TRANSACTION-SAFE ---
-        DB::transaction(function() use ($request, $id, $registration, $currentStage, $formSchema, $stageData, $previousValues) {
-            $processedValues = [];
+        DB::transaction(function() use ($request, $id, $registration, $currentStage, $formSchema, $stageData, $previousValues, &$processedValues) {
 
             foreach ($formSchema as $index => $field) {
                 $fieldName = "field_" . $index;
@@ -239,7 +240,59 @@ if ($request->sort === 'soonest') {
             }
         });
 
-        return redirect()->route('programs.catalog')->with('success', 'Berkas untuk ' . $currentStage->name . ' berhasil diunggah!');
+        $emailCopySent = false;
+        if ($request->boolean('send_copy_to_email') && auth()->user()?->email) {
+            try {
+                $user = auth()->user();
+                $rowsHtml = '';
+                foreach ($processedValues as $item) {
+                    $label = e((string) ($item['field_name'] ?? 'Pertanyaan'));
+                    $val = $item['value'] ?? '-';
+                    if (is_array($val)) {
+                        $display = e(implode(', ', $val));
+                    } elseif (in_array($item['type'] ?? '', ['file', 'image'], true) && $val) {
+                        $display = 'Berkas terunggah (' . e(basename((string) $val)) . ')';
+                    } else {
+                        $display = e((string) ($val !== '' && $val !== null ? $val : '-'));
+                    }
+                    $rowsHtml .= "<tr><td style=\"padding:8px 10px;border:1px solid #e2e8f0;font-weight:bold;background:#f8fafc;width:38%;\">{$label}</td><td style=\"padding:8px 10px;border:1px solid #e2e8f0;\">{$display}</td></tr>";
+                }
+
+                $html = "<div style=\"font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#0f172a;\">"
+                    . "<h2 style=\"color:#065f46;margin-bottom:4px;\">Salinan Jawaban Formulir</h2>"
+                    . "<p style=\"font-size:13px;color:#475569;\">Halo <strong>" . e($user->name) . "</strong>, berikut salinan jawaban yang Anda kirimkan untuk:</p>"
+                    . "<p style=\"font-size:13px;\"><strong>Program:</strong> " . e($program->name) . "<br><strong>Tahapan:</strong> " . e($currentStage->name) . "<br><strong>Waktu Kirim:</strong> " . now()->format('d M Y H:i') . " WIB</p>"
+                    . "<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;\">{$rowsHtml}</table>"
+                    . "<p style=\"font-size:12px;color:#64748b;margin-top:16px;\">Institut Hijau Indonesia &middot; program.instituthijauindonesia.or.id</p>"
+                    . "</div>";
+
+                \Illuminate\Support\Facades\Mail::html($html, function ($message) use ($user, $program, $currentStage) {
+                    $message->to($user->email, $user->name)
+                        ->subject("[Salinan Jawaban] {$program->name} — {$currentStage->name}");
+                });
+                $emailCopySent = true;
+            } catch (\Throwable $e) {
+                \Log::warning('Gagal mengirim salinan jawaban ke email peserta: ' . $e->getMessage());
+            }
+        }
+
+        return redirect()->route('program.apply.submitted', $program->id)->with([
+            'submitted_stage_name' => $currentStage->name,
+            'submitted_closing_message' => $currentStage->closing_message,
+            'submitted_email_copy' => $emailCopySent ? auth()->user()?->email : null,
+        ]);
+    }
+
+    public function showSubmitted($id)
+    {
+        $program = Program::findOrFail($id);
+
+        return view('pesertabiasa.program.submitted', [
+            'program' => $program,
+            'stageName' => session('submitted_stage_name', 'Tahapan Pendaftaran'),
+            'closingMessage' => session('submitted_closing_message'),
+            'emailCopyTo' => session('submitted_email_copy'),
+        ]);
     }
 
     public function saveDraft(Request $request, $id)

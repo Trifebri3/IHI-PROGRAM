@@ -256,7 +256,8 @@ class ProgramWorkspaceController extends Controller
             'name' => 'required|string|max:255',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'instruction' => 'nullable|string'
+            'instruction' => 'nullable|string',
+            'closing_message' => 'nullable|string',
         ]);
 
         $nextSequence = ProgramStage::where('program_id', $id)->count() + 1;
@@ -271,6 +272,7 @@ class ProgramWorkspaceController extends Controller
             'pass_announcement' => $request->pass_announcement,
             'fail_announcement' => $request->fail_announcement,
             'instruction' => $request->instruction,
+            'closing_message' => $request->closing_message,
         ]);
 
         return redirect()->route('adminprogram.programs.workspace', $id)
@@ -283,7 +285,8 @@ class ProgramWorkspaceController extends Controller
             'name' => 'required|string|max:255',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'instruction' => 'nullable|string'
+            'instruction' => 'nullable|string',
+            'closing_message' => 'nullable|string',
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
@@ -294,6 +297,7 @@ class ProgramWorkspaceController extends Controller
             'pass_announcement' => $request->pass_announcement,
             'fail_announcement' => $request->fail_announcement,
             'instruction' => $request->instruction,
+            'closing_message' => $request->closing_message,
         ]);
 
         return redirect()->route('adminprogram.programs.workspace', $id)
@@ -304,15 +308,17 @@ class ProgramWorkspaceController extends Controller
     {
         $request->validate([
             'instruction' => 'nullable|string',
+            'closing_message' => 'nullable|string',
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
         $stage->update([
             'instruction' => $request->instruction,
+            'closing_message' => $request->closing_message,
         ]);
 
         return redirect()->to(route('adminprogram.programs.workspace', [$id, 'manage_stage_id' => $stage->id]) . '#form-builder-workspace')
-            ->with('success', 'Deskripsi / Teks Awal Tahapan berhasil disimpan!');
+            ->with('success', 'Deskripsi awal & teks penutup tahapan berhasil disimpan!');
     }
 
     public function deleteStage($id, $stageId)

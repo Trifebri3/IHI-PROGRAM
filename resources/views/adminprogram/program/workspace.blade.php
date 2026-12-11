@@ -155,6 +155,13 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs font-bold uppercase text-slate-500 text-slate-700">Teks Penutup Setelah Submit (Seperti GForm)</label>
+                    <p class="text-[10px] text-slate-400 mb-1">Tampil otomatis kepada peserta setelah berhasil mengirimkan formulir tahap ini (misal: ucapan terima kasih &amp; info jadwal pengumuman).</p>
+                    <div id="stage-closing-editor" class="h-32 bg-slate-50/50 rounded-xl text-xs" style="font-size: 11px;">{!! old('closing_message', $editingStage ? $editingStage->closing_message : '') !!}</div>
+                    <input type="hidden" name="closing_message" id="hidden-stage-closing">
+                </div>
+
+                <div>
                     <label class="block text-xs font-bold uppercase text-slate-500 text-emerald-800">Template Pesan Lolos</label>
                     <div id="pass-announcement-editor" class="h-32 bg-slate-50/50 rounded-xl text-xs" style="font-size: 11px;">{!! old('pass_announcement', $editingStage ? $editingStage->pass_announcement : '') !!}</div>
                     <input type="hidden" name="pass_announcement" id="hidden-pass-announcement">
@@ -489,6 +496,13 @@
                     </div>
                     <div id="managing-stage-instruction-editor" class="bg-white rounded-xl text-xs" style="min-height: 150px;">{!! $managingStage->instruction ?? '' !!}</div>
                     <input type="hidden" name="instruction" id="hidden-managing-stage-instruction">
+
+                    <div class="pt-2">
+                        <h5 class="text-xs font-extrabold text-emerald-950">Teks Penutup Setelah Submit (Konfirmasi GForm)</h5>
+                        <p class="text-[11px] text-slate-500 mb-2">Pesan terima kasih atau informasi lanjutan yang langsung muncul setelah peserta menekan tombol Kirim.</p>
+                        <div id="managing-stage-closing-editor" class="bg-white rounded-xl text-xs" style="min-height: 120px;">{!! $managingStage->closing_message ?? '' !!}</div>
+                        <input type="hidden" name="closing_message" id="hidden-managing-stage-closing">
+                    </div>
                 </form>
 
                 <!-- List Field Terpasang -->
@@ -1992,7 +2006,7 @@
             ];
 
             // Initialize Quill for Stage Create/Edit Form
-            let quillPass, quillFail, quillStageInstruction, quillManagingStageInstruction;
+            let quillPass, quillFail, quillStageInstruction, quillStageClosing, quillManagingStageInstruction, quillManagingStageClosing;
             if (document.getElementById('stage-instruction-editor')) {
                 quillStageInstruction = new Quill('#stage-instruction-editor', {
                     theme: 'snow',
@@ -2000,10 +2014,24 @@
                     modules: { toolbar: richToolbarOptions }
                 });
             }
+            if (document.getElementById('stage-closing-editor')) {
+                quillStageClosing = new Quill('#stage-closing-editor', {
+                    theme: 'snow',
+                    placeholder: 'Terima kasih telah mengisi formulir! Pengumuman selanjutnya akan disampaikan pada...',
+                    modules: { toolbar: richToolbarOptions }
+                });
+            }
             if (document.getElementById('managing-stage-instruction-editor')) {
                 quillManagingStageInstruction = new Quill('#managing-stage-instruction-editor', {
                     theme: 'snow',
                     placeholder: 'Tulis salam pembuka, timeline, pengumuman, atau panduan pengisian formulir tahap ini...',
+                    modules: { toolbar: richToolbarOptions }
+                });
+            }
+            if (document.getElementById('managing-stage-closing-editor')) {
+                quillManagingStageClosing = new Quill('#managing-stage-closing-editor', {
+                    theme: 'snow',
+                    placeholder: 'Terima kasih telah mendaftar! Informasi selanjutnya...',
                     modules: { toolbar: richToolbarOptions }
                 });
             }
@@ -2030,6 +2058,10 @@
                         const txt = quillStageInstruction.getText().trim();
                         document.getElementById('hidden-stage-instruction').value = txt === '' ? '' : quillStageInstruction.root.innerHTML;
                     }
+                    if (quillStageClosing) {
+                        const txt = quillStageClosing.getText().trim();
+                        document.getElementById('hidden-stage-closing').value = txt === '' ? '' : quillStageClosing.root.innerHTML;
+                    }
                     if (quillPass) {
                         document.getElementById('hidden-pass-announcement').value = quillPass.root.innerHTML;
                     }
@@ -2045,6 +2077,10 @@
                     if (quillManagingStageInstruction) {
                         const txt = quillManagingStageInstruction.getText().trim();
                         document.getElementById('hidden-managing-stage-instruction').value = txt === '' ? '' : quillManagingStageInstruction.root.innerHTML;
+                    }
+                    if (quillManagingStageClosing) {
+                        const txt = quillManagingStageClosing.getText().trim();
+                        document.getElementById('hidden-managing-stage-closing').value = txt === '' ? '' : quillManagingStageClosing.root.innerHTML;
                     }
                 });
             }

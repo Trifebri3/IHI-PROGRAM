@@ -334,6 +334,17 @@
                 </div>
             @endforelse
 
+            <!-- Opsional: Kirim Salinan Jawaban ke Email -->
+            @if(!$isStageLocked)
+                <label class="flex items-start gap-3 p-4 rounded-2xl bg-emerald-50/50 border border-emerald-200/80 cursor-pointer hover:border-emerald-400 transition text-xs">
+                    <input type="checkbox" name="send_copy_to_email" value="1" class="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500">
+                    <div>
+                        <span class="font-bold text-slate-800 block">Kirimkan salinan jawaban ke email saya</span>
+                        <span class="text-[11px] text-slate-500">Ringkasan jawaban formulir akan dikirim ke <span class="font-mono font-semibold text-emerald-800">{{ auth()->user()->email }}</span> setelah Anda menekan tombol kirim.</span>
+                    </div>
+                </label>
+            @endif
+
             <div class="pt-5 border-t flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                 <!-- Progress & Save Status Indicator -->
                 <div class="flex flex-col space-y-1">
