@@ -505,6 +505,77 @@
                     </div>
                 </form>
 
+                <!-- Form Pembuat/Pemasang Field Baru (Dipindah ke Atas agar tidak perlu scroll) -->
+                <form action="{{ route('adminprogram.workspace.field.store', [$program->id, $managingStage->id]) }}" method="POST" id="create-field-form" class="p-5 bg-gradient-to-br from-emerald-50/20 to-white border border-emerald-100 rounded-2xl space-y-4 pt-4">
+                    @csrf
+                    <span class="block text-xs font-bold uppercase text-emerald-950">️ Pasang Atribut Input Komponen Baru (Google Form Style)</span>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Bidang / Pertanyaan</label>
+                            <textarea name="new_field_name" rows="2" placeholder="Tulis pertanyaan panjang di sini..." class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Tipe Input / Jawaban</label>
+                            <select name="new_field_type" id="new_field_type_select" onchange="toggleOptionsInput(this.value)" class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 text-slate-700 shadow-3xs">
+                                <option value="text">Teks Pendek (Short Text)</option>
+                                <option value="textarea">Teks Panjang (Paragraph)</option>
+                                <option value="file">Upload Berkas (PDF/Dokumen)</option>
+                                <option value="image">Upload Gambar (PNG/JPG dengan Preview &amp; Kompresi)</option>
+                                <option value="dropdown">Pilihan Dropdown</option>
+                                <option value="datetime">Tanggal &amp; Waktu (Datetime)</option>
+                                <option value="options">Pilihan Ganda / Radio Button</option>
+                                <option value="checkbox">Pilihan Kotak Centang (Pilih Lebih Dari 1)</option>
+                                <option value="url">Tautan / Link URL (Validasi Link Otomatis)</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-white p-2 border border-slate-200 rounded-xl h-[34px] shadow-3xs mt-auto">
+                            <label class="flex items-center text-[11px] font-bold text-slate-600 cursor-pointer pl-1 select-none">
+                                <input type="checkbox" name="new_field_required" value="1" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-200 mr-1.5 w-3.5 h-3.5 shadow-3xs" checked> Wajib Diisi
+                            </label>
+                            <button type="submit" class="bg-gradient-to-r from-emerald-600 to-green-700 text-white px-4 py-1 rounded-lg text-xs font-extrabold shadow-sm hover:from-emerald-700 transition">
+                                + Pasang Field
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Deskripsi / Petunjuk Pengisian (Opsional)</label>
+                            <div class="bg-white rounded-xl border border-slate-200 shadow-3xs overflow-hidden">
+                                <div id="new-instruction-editor" style="min-height: 80px; height: 80px;"></div>
+                            </div>
+                            <input type="hidden" name="new_field_instruction" id="hidden-new-field-instruction">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Contoh Jawaban / Placeholder (Opsional)</label>
+                            <input type="text" name="new_field_placeholder" placeholder="Cth: L, XL, atau XXL" class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs">
+                        </div>
+                    </div>
+
+                    <div id="options_choices_wrapper" class="hidden">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Pilihan / Opsi <span class="text-rose-500">*</span> <span class="text-[9px] text-slate-400 font-normal">(Pisahkan dengan koma atau baris baru/Enter)</span></label>
+                        <textarea name="new_field_options" id="new_field_options_input" rows="2" placeholder="Cth: Ya, saya bersedia, Tidak bersedia" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs"></textarea>
+                    </div>
+                </form>
+
+                <script>
+                    function toggleOptionsInput(value) {
+                        const wrapper = document.getElementById('options_choices_wrapper');
+                        const input = document.getElementById('new_field_options_input');
+                        if (value === 'dropdown' || value === 'options' || value === 'checkbox') {
+                            wrapper.classList.remove('hidden');
+                            input.setAttribute('required', 'required');
+                        } else {
+                            wrapper.classList.add('hidden');
+                            input.removeAttribute('required');
+                        }
+                    }
+                </script>
+
                 <!-- List Field Terpasang -->
                 <div class="space-y-2.5">
                     <span class="block text-xs font-bold uppercase tracking-wider text-slate-500">Daftar Input Aktif Pengisian Berkas:</span>
@@ -657,77 +728,6 @@
                         </form>
                     </div>
                 </div>
-
-                <!-- Form Pembuat/Pemasang Field Baru (Google Form Builder Style) -->
-                <form action="{{ route('adminprogram.workspace.field.store', [$program->id, $managingStage->id]) }}" method="POST" id="create-field-form" class="p-5 bg-gradient-to-br from-emerald-50/20 to-white border border-emerald-100 rounded-2xl space-y-4 pt-4">
-                    @csrf
-                    <span class="block text-xs font-bold uppercase text-emerald-950">️ Pasang Atribut Input Komponen Baru (Google Form Style)</span>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Bidang / Pertanyaan</label>
-                            <textarea name="new_field_name" rows="2" placeholder="Tulis pertanyaan panjang di sini..." class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs" required></textarea>
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Tipe Input / Jawaban</label>
-                            <select name="new_field_type" id="new_field_type_select" onchange="toggleOptionsInput(this.value)" class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 text-slate-700 shadow-3xs">
-                                <option value="text">Teks Pendek (Short Text)</option>
-                                <option value="textarea">Teks Panjang (Paragraph)</option>
-                                <option value="file">Upload Berkas (PDF/Dokumen)</option>
-                                <option value="image">Upload Gambar (PNG/JPG dengan Preview &amp; Kompresi)</option>
-                                <option value="dropdown">Pilihan Dropdown</option>
-                                <option value="datetime">Tanggal &amp; Waktu (Datetime)</option>
-                                <option value="options">Pilihan Ganda / Radio Button</option>
-                                <option value="checkbox">Pilihan Kotak Centang (Pilih Lebih Dari 1)</option>
-                                <option value="url">Tautan / Link URL (Validasi Link Otomatis)</option>
-                            </select>
-                        </div>
-
-                        <div class="flex items-center justify-between bg-white p-2 border border-slate-200 rounded-xl h-[34px] shadow-3xs mt-auto">
-                            <label class="flex items-center text-[11px] font-bold text-slate-600 cursor-pointer pl-1 select-none">
-                                <input type="checkbox" name="new_field_required" value="1" class="rounded text-emerald-600 focus:ring-emerald-500 border-slate-200 mr-1.5 w-3.5 h-3.5 shadow-3xs" checked> Wajib Diisi
-                            </label>
-                            <button type="submit" class="bg-gradient-to-r from-emerald-600 to-green-700 text-white px-4 py-1 rounded-lg text-xs font-extrabold shadow-sm hover:from-emerald-700 transition">
-                                + Pasang Field
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Deskripsi / Petunjuk Pengisian (Opsional)</label>
-                            <div class="bg-white rounded-xl border border-slate-200 shadow-3xs overflow-hidden">
-                                <div id="new-instruction-editor" style="min-height: 80px; height: 80px;"></div>
-                            </div>
-                            <input type="hidden" name="new_field_instruction" id="hidden-new-field-instruction">
-                        </div>
-
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Contoh Jawaban / Placeholder (Opsional)</label>
-                            <input type="text" name="new_field_placeholder" placeholder="Cth: L, XL, atau XXL" class="w-full p-2 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs">
-                        </div>
-                    </div>
-
-                    <div id="options_choices_wrapper" class="hidden">
-                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Pilihan / Opsi <span class="text-rose-500">*</span> <span class="text-[9px] text-slate-400 font-normal">(Pisahkan dengan koma atau baris baru/Enter)</span></label>
-                        <textarea name="new_field_options" id="new_field_options_input" rows="2" placeholder="Cth: Ya, saya bersedia, Tidak bersedia" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs"></textarea>
-                    </div>
-                </form>
-
-                <script>
-                    function toggleOptionsInput(value) {
-                        const wrapper = document.getElementById('options_choices_wrapper');
-                        const input = document.getElementById('new_field_options_input');
-                        if (value === 'dropdown' || value === 'options' || value === 'checkbox') {
-                            wrapper.classList.remove('hidden');
-                            input.setAttribute('required', 'required');
-                        } else {
-                            wrapper.classList.add('hidden');
-                            input.removeAttribute('required');
-                        }
-                    }
-                </script>
             </div>
         @endif
     </div>
