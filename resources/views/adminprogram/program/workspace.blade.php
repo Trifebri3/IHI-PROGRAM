@@ -448,6 +448,8 @@
                 editInstruction: '',
                 editPlaceholder: '',
                 editOptions: '',
+                editMaxFiles: 1,
+                showEditMaxFiles: false,
                 openEditModal(index, item) {
                     this.editIndex = index;
                     this.editName = item.name;
@@ -456,6 +458,7 @@
                     this.editInstruction = item.instruction || '';
                     this.editPlaceholder = item.placeholder || '';
                     this.editOptions = (item.options || []).join(', ');
+                    this.editMaxFiles = item.max_files || 1;
                     this.editOpen = true;
                     this.toggleEditOptions(item.type);
                     
@@ -469,6 +472,7 @@
                 showEditOptions: false,
                 toggleEditOptions(type) {
                     this.showEditOptions = ['dropdown', 'options', 'checkbox'].includes(type);
+                    this.showEditMaxFiles = ['file', 'image'].includes(type);
                 }
             }">
                 <!-- Workspace Form Header -->
@@ -556,6 +560,16 @@
                         </div>
                     </div>
 
+                    <div id="max_files_wrapper" class="hidden bg-emerald-50/40 border border-emerald-200 p-3.5 rounded-xl">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-emerald-950">Maksimal Jumlah File / Gambar yang Bisa Diunggah</label>
+                                <span class="text-[10px] text-slate-500">Isi <strong>2</strong> jika peserta boleh mengunggah 2 gambar sekaligus (maks. 10).</span>
+                            </div>
+                            <input type="number" name="new_field_max_files" id="new_field_max_files_input" min="1" max="10" value="1" class="w-24 p-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-center focus:ring-1 focus:ring-emerald-500 shadow-3xs">
+                        </div>
+                    </div>
+
                     <div id="options_choices_wrapper" class="hidden">
                         <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Pilihan / Opsi <span class="text-rose-500">*</span> <span class="text-[9px] text-slate-400 font-normal">(Pisahkan dengan koma atau baris baru/Enter)</span></label>
                         <textarea name="new_field_options" id="new_field_options_input" rows="2" placeholder="Cth: Ya, saya bersedia, Tidak bersedia" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs"></textarea>
@@ -572,6 +586,15 @@
                         } else {
                             wrapper.classList.add('hidden');
                             input.removeAttribute('required');
+                        }
+
+                        const maxWrapper = document.getElementById('max_files_wrapper');
+                        if (maxWrapper) {
+                            if (value === 'file' || value === 'image') {
+                                maxWrapper.classList.remove('hidden');
+                            } else {
+                                maxWrapper.classList.add('hidden');
+                            }
                         }
                     }
                 </script>
@@ -592,6 +615,9 @@
                                             </span>
                                             <span class="truncate">{{ $item['name'] }}</span>
                                             <span class="ml-2 text-[8px] font-black bg-white px-1.5 py-0.5 border rounded text-slate-400 uppercase tracking-wider flex-shrink-0">{{ $item['type'] }}</span>
+                                            @if(in_array($item['type'] ?? '', ['file', 'image']) && ($item['max_files'] ?? 1) > 1)
+                                                <span class="ml-1 text-[8px] font-black bg-emerald-50 text-emerald-700 px-1.5 py-0.5 border border-emerald-200 rounded uppercase tracking-wider flex-shrink-0">Maks {{ $item['max_files'] }} File</span>
+                                            @endif
                                             @if($item['required']) <span class="text-rose-500 ml-1.5 font-bold flex-shrink-0">* Wajib</span> @endif
                                         </div>
 
@@ -699,6 +725,15 @@
                                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Contoh Jawaban / Placeholder</label>
                                     <input type="text" name="field_placeholder" x-model="editPlaceholder" placeholder="Cth: Masukkan alamat lengkap" class="w-full p-2.5 border border-slate-200 bg-white rounded-xl text-xs focus:ring-1 focus:ring-emerald-500 shadow-3xs text-slate-800">
                                 </div>
+                            </div>
+
+                            <!-- Max Files (Shown only for file, image) -->
+                            <div x-show="showEditMaxFiles" x-transition class="bg-emerald-50/40 border border-emerald-200 p-4 rounded-xl flex items-center justify-between gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-emerald-950">Maksimal Jumlah File / Gambar</label>
+                                    <span class="text-[10px] text-slate-500 block">Atur berapa banyak file/gambar yang dapat diunggah peserta (1–10). Misal: isi <strong>2</strong> untuk 2 gambar.</span>
+                                </div>
+                                <input type="number" name="field_max_files" x-model="editMaxFiles" min="1" max="10" class="w-24 p-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-center focus:ring-1 focus:ring-emerald-500 shadow-3xs text-slate-800">
                             </div>
 
                             <!-- Options (Shown only for dropdown, options, checkbox) -->
@@ -1400,24 +1435,32 @@
                                         <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide">{{ $form['field_name'] }} <span class="text-[8px] font-normal uppercase font-mono">({{ $form['type'] }})</span></span>
                                         
                                         @if($form['type'] === 'file')
-                                            @if(!empty($form['value']))
-                                                <div class="pt-1">
-                                                    <a href="{{ asset('storage/' . $form['value']) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
-                                                         Unduh Berkas Lampiran
-                                                    </a>
+                                            @php $fileItems = is_array($form['value']) ? $form['value'] : (!empty($form['value']) ? [$form['value']] : []); @endphp
+                                            @if(!empty($fileItems))
+                                                <div class="pt-1 flex flex-wrap gap-2">
+                                                    @foreach($fileItems as $fi => $fPath)
+                                                        <a href="{{ asset('storage/' . $fPath) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
+                                                            Unduh Berkas {{ count($fileItems) > 1 ? '#' . ($fi + 1) : 'Lampiran' }}
+                                                        </a>
+                                                    @endforeach
                                                 </div>
                                             @else
                                                 <p class="text-xs text-rose-500 font-bold italic">️ Berkas wajib tidak diunggah peserta!</p>
                                             @endif
                                         @elseif($form['type'] === 'image')
-                                            @if(!empty($form['value']))
-                                                <div class="pt-1 space-y-2">
-                                                    <a href="{{ asset('storage/' . $form['value']) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
-                                                         Buka Gambar Ukuran Penuh
-                                                    </a>
-                                                    <div class="mt-2">
-                                                        <img src="{{ asset('storage/' . $form['value']) }}" class="max-w-md max-h-60 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Lampiran Gambar">
-                                                    </div>
+                                            @php $imgItems = is_array($form['value']) ? $form['value'] : (!empty($form['value']) ? [$form['value']] : []); @endphp
+                                            @if(!empty($imgItems))
+                                                <div class="pt-1 flex flex-wrap gap-3">
+                                                    @foreach($imgItems as $ii => $iPath)
+                                                        <div class="space-y-1.5">
+                                                            <a href="{{ asset('storage/' . $iPath) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
+                                                                Buka Gambar {{ count($imgItems) > 1 ? '#' . ($ii + 1) : 'Ukuran Penuh' }}
+                                                            </a>
+                                                            <div>
+                                                                <img src="{{ asset('storage/' . $iPath) }}" class="max-w-xs max-h-52 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Lampiran Gambar">
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
                                                 </div>
                                             @else
                                                 <p class="text-xs text-rose-500 font-bold italic">️ Gambar wajib tidak diunggah peserta!</p>

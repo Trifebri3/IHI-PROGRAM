@@ -202,24 +202,32 @@
                     <span class="block text-xs font-bold text-slate-400 uppercase tracking-wide mr-24">{{ $form['field_name'] }} <span class="text-[9px] font-normal uppercase">({{ $form['type'] }})</span></span>
 
                     @if($form['type'] === 'file')
-                        @if(!empty($form['value']))
-                            <div class="pt-1">
-                                <a href="{{ asset('storage/' . $form['value']) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
-                                     Unduh / Lihat Berkas Fisik Lampiran
-                                </a>
+                        @php $fileItems = is_array($form['value']) ? $form['value'] : (!empty($form['value']) ? [$form['value']] : []); @endphp
+                        @if(!empty($fileItems))
+                            <div class="pt-1 flex flex-wrap gap-2">
+                                @foreach($fileItems as $fi => $fPath)
+                                    <a href="{{ asset('storage/' . $fPath) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
+                                        Unduh / Lihat Berkas {{ count($fileItems) > 1 ? '#' . ($fi + 1) : 'Fisik Lampiran' }}
+                                    </a>
+                                @endforeach
                             </div>
                         @else
                             <p class="text-xs text-rose-500 font-bold italic">️ Berkas wajib tidak diunggah peserta!</p>
                         @endif
                     @elseif($form['type'] === 'image')
-                        @if(!empty($form['value']))
-                            <div class="pt-1 space-y-2">
-                                <a href="{{ asset('storage/' . $form['value']) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
-                                     Buka Gambar Ukuran Penuh
-                                </a>
-                                <div class="mt-2">
-                                    <img src="{{ asset('storage/' . $form['value']) }}" class="max-w-md max-h-64 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Lampiran Gambar">
-                                </div>
+                        @php $imgItems = is_array($form['value']) ? $form['value'] : (!empty($form['value']) ? [$form['value']] : []); @endphp
+                        @if(!empty($imgItems))
+                            <div class="pt-1 flex flex-wrap gap-3">
+                                @foreach($imgItems as $ii => $iPath)
+                                    <div class="space-y-1.5">
+                                        <a href="{{ asset('storage/' . $iPath) }}" target="_blank" class="inline-flex items-center text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition shadow-3xs">
+                                            Buka Gambar {{ count($imgItems) > 1 ? '#' . ($ii + 1) : 'Ukuran Penuh' }}
+                                        </a>
+                                        <div>
+                                            <img src="{{ asset('storage/' . $iPath) }}" class="max-w-xs max-h-56 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Lampiran Gambar">
+                                        </div>
+                                    </div>
+                                @endforeach
                             </div>
                         @else
                             <p class="text-xs text-rose-500 font-bold italic">️ Gambar wajib tidak diunggah peserta!</p>

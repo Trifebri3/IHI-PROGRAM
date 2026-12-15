@@ -259,15 +259,20 @@
                                         <span class="font-bold text-slate-400">{{ $fv['field_name'] ?? 'Field' }}:</span>
                                         <span class="col-span-2 text-slate-800">
                                             @if(($fv['type'] ?? '') === 'file' || ($fv['type'] ?? '') === 'image')
-                                                @if(!empty($fv['value']))
-                                                    <a href="{{ asset('storage/' . $fv['value']) }}" target="_blank" class="text-[10px] font-bold text-emerald-700 hover:underline">
-                                                         Lihat Dokumen ({{ strtoupper($fv['type']) }})
-                                                    </a>
+                                                @php $docItems = is_array($fv['value'] ?? null) ? $fv['value'] : (!empty($fv['value']) ? [$fv['value']] : []); @endphp
+                                                @if(!empty($docItems))
+                                                    <div class="flex flex-wrap gap-2">
+                                                        @foreach($docItems as $di => $dPath)
+                                                            <a href="{{ asset('storage/' . $dPath) }}" target="_blank" class="text-[10px] font-bold text-emerald-700 hover:underline">
+                                                                Lihat Dokumen {{ count($docItems) > 1 ? '#' . ($di + 1) : '' }} ({{ strtoupper($fv['type']) }})
+                                                            </a>
+                                                        @endforeach
+                                                    </div>
                                                 @else
                                                     <span class="text-rose-500 italic">Tidak diunggah</span>
                                                 @endif
                                             @else
-                                                {{ $fv['value'] ?? '—' }}
+                                                {{ is_array($fv['value'] ?? null) ? implode(', ', $fv['value']) : ($fv['value'] ?? '—') }}
                                             @endif
                                         </span>
                                     </div>

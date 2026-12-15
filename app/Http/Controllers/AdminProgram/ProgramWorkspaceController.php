@@ -354,7 +354,8 @@ class ProgramWorkspaceController extends Controller
             'new_field_type' => 'required|string|in:text,textarea,file,image,dropdown,datetime,options,checkbox,url',
             'new_field_instruction' => 'nullable|string|max:10000',
             'new_field_placeholder' => 'nullable|string|max:500',
-            'new_field_options' => 'nullable|string|max:5000'
+            'new_field_options' => 'nullable|string|max:5000',
+            'new_field_max_files' => 'nullable|integer|min:1|max:10',
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
@@ -368,13 +369,17 @@ class ProgramWorkspaceController extends Controller
             $optionsArray = array_filter($optionsArray, fn ($v) => $v !== '');
         }
 
+        $isUploadType = in_array($request->new_field_type, ['file', 'image'], true);
+        $maxFiles = $isUploadType ? max(1, min(10, (int) $request->input('new_field_max_files', 1))) : 1;
+
         $formItems[] = [
             'name' => trim($request->new_field_name),
             'type' => $request->new_field_type,
             'required' => $request->has('new_field_required'), // Bernilai true jika dicentang
             'instruction' => trim($request->new_field_instruction),
             'placeholder' => trim($request->new_field_placeholder),
-            'options' => array_values($optionsArray)
+            'options' => array_values($optionsArray),
+            'max_files' => $maxFiles,
         ];
 
         // Paksa simpan balik ke kolom JSON string MySQL
@@ -409,7 +414,8 @@ class ProgramWorkspaceController extends Controller
             'field_type' => 'required|string|in:text,textarea,file,image,dropdown,datetime,options,checkbox,url',
             'field_instruction' => 'nullable|string|max:10000',
             'field_placeholder' => 'nullable|string|max:500',
-            'field_options' => 'nullable|string|max:5000'
+            'field_options' => 'nullable|string|max:5000',
+            'field_max_files' => 'nullable|integer|min:1|max:10',
         ]);
 
         $stage = ProgramStage::where('program_id', $id)->findOrFail($stageId);
@@ -425,13 +431,17 @@ class ProgramWorkspaceController extends Controller
             $optionsArray = array_filter($optionsArray, fn ($v) => $v !== '');
         }
 
+        $isUploadType = in_array($request->field_type, ['file', 'image'], true);
+        $maxFiles = $isUploadType ? max(1, min(10, (int) $request->input('field_max_files', 1))) : 1;
+
         $formItems[$index] = [
             'name' => trim($request->field_name),
             'type' => $request->field_type,
             'required' => $request->has('field_required'),
             'instruction' => trim($request->field_instruction),
             'placeholder' => trim($request->field_placeholder),
-            'options' => array_values($optionsArray)
+            'options' => array_values($optionsArray),
+            'max_files' => $maxFiles,
         ];
 
         $stage->form_schema = $formItems;

@@ -198,14 +198,18 @@
                                   {{ !$isEditable ? 'readonly' : '' }}>{{ old($inputName, $prevVal) }}</textarea>
 
                     @elseif($field['type'] === 'file')
+                        @php $maxFiles = max(1, (int) ($field['max_files'] ?? 1)); @endphp
                         @if($isEditable)
                             <input type="file"
-                                   name="{{ $inputName }}"
+                                   name="{{ $maxFiles > 1 ? $inputName . '[]' : $inputName }}"
+                                   {{ $maxFiles > 1 ? 'multiple' : '' }}
                                    class="w-full p-2 border @error($inputName) border-rose-300 bg-rose-50/10 @else border-slate-200 @enderror rounded-xl text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 transition shadow-3xs"
                                    {{ $isFieldRequired ? 'required' : '' }}
                                    accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.rar"
-                                   onchange="handleFileChange(this, '{{ addslashes($field['name']) }}', 5)">
-                            <span class="text-[10px] text-slate-400 block">Berkas sah: PDF, Word, Excel, ZIP, RAR (Maksimal: 5MB)</span>
+                                   onchange="handleFileChange(this, '{{ addslashes($field['name']) }}', 5, {{ $maxFiles }})">
+                            <span class="text-[10px] text-slate-400 block">
+                                Berkas sah: PDF, Word, Excel, ZIP, RAR (Maksimal: 5MB{{ $maxFiles > 1 ? ', hingga ' . $maxFiles . ' berkas sekaligus' : '' }})
+                            </span>
                         @else
                             @if($isStageLocked)
                                 <div class="text-xs text-rose-700 font-semibold italic bg-rose-50/30 p-2 border border-rose-200 rounded-xl">🔒 Pengunggahan berkas dikunci sementara oleh panitia</div>
@@ -214,23 +218,32 @@
                             @endif
                         @endif
 
-                        @if(!empty($prevVal))
-                            <div class="mt-1.5 text-[11px] text-emerald-700 font-bold bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100 flex items-center gap-1.5 shadow-3xs">
+                        @php $prevFiles = is_array($prevVal) ? $prevVal : (!empty($prevVal) ? [$prevVal] : []); @endphp
+                        @if(!empty($prevFiles))
+                            <div class="mt-1.5 text-[11px] text-emerald-700 font-bold bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100 flex flex-wrap items-center gap-2 shadow-3xs">
                                 <span>📎 Berkas sudah diunggah:</span>
-                                <a href="{{ asset('storage/' . $prevVal) }}" target="_blank" class="underline hover:text-emerald-950 transition">Lihat Berkas Lampiran</a>
+                                @foreach($prevFiles as $pfi => $pfPath)
+                                    <a href="{{ asset('storage/' . $pfPath) }}" target="_blank" class="underline hover:text-emerald-950 transition">
+                                        Lihat Berkas {{ count($prevFiles) > 1 ? '#' . ($pfi + 1) : 'Lampiran' }}
+                                    </a>
+                                @endforeach
                             </div>
                         @endif
 
                     @elseif($field['type'] === 'image')
+                        @php $maxFiles = max(1, (int) ($field['max_files'] ?? 1)); @endphp
                         @if($isEditable)
                             <input type="file"
-                                   name="{{ $inputName }}"
+                                   name="{{ $maxFiles > 1 ? $inputName . '[]' : $inputName }}"
+                                   {{ $maxFiles > 1 ? 'multiple' : '' }}
                                    id="img_input_{{ $index }}"
-                                   onchange="compressAndPreviewImage(this, 'img_preview_{{ $index }}', '{{ addslashes($field['name']) }}', 5)"
+                                   onchange="compressAndPreviewImage(this, 'img_preview_{{ $index }}', '{{ addslashes($field['name']) }}', 5, {{ $maxFiles }})"
                                    class="w-full p-2 border @error($inputName) border-rose-300 bg-rose-50/10 @else border-slate-200 @enderror rounded-xl text-xs file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 transition shadow-3xs"
                                    {{ $isFieldRequired ? 'required' : '' }}
                                    accept="image/png, image/jpeg, image/jpg">
-                            <span class="text-[10px] text-slate-400 block">Ekstensi gambar sah: PNG, JPG, JPEG (Maksimal: 5MB, otomatis dikompres &amp; resize)</span>
+                            <span class="text-[10px] text-slate-400 block">
+                                Ekstensi gambar sah: PNG, JPG, JPEG (Maksimal: 5MB{{ $maxFiles > 1 ? ', hingga ' . $maxFiles . ' gambar sekaligus' : '' }}, otomatis dikompres &amp; resize)
+                            </span>
                         @else
                             @if($isStageLocked)
                                 <div class="text-xs text-rose-700 font-semibold italic bg-rose-50/30 p-2 border border-rose-200 rounded-xl">🔒 Pengunggahan gambar dikunci sementara oleh panitia</div>
@@ -239,13 +252,14 @@
                             @endif
                         @endif
 
-                        <div id="img_preview_{{ $index }}" class="mt-2 space-y-1">
-                            @if(!empty($prevVal))
+                        @php $prevImgs = is_array($prevVal) ? $prevVal : (!empty($prevVal) ? [$prevVal] : []); @endphp
+                        <div id="img_preview_{{ $index }}" class="mt-2 flex flex-wrap gap-3">
+                            @foreach($prevImgs as $pii => $piPath)
                                 <div class="relative inline-block mt-2">
-                                    <img src="{{ asset('storage/' . $prevVal) }}" class="max-w-xs max-h-40 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Unggahan Sebelumnya">
-                                    <span class="block text-[10px] text-emerald-700 font-bold mt-1">✓ Gambar tersimpan di server</span>
+                                    <img src="{{ asset('storage/' . $piPath) }}" class="max-w-xs max-h-40 rounded-xl border border-slate-200 shadow-sm object-cover" alt="Unggahan Sebelumnya">
+                                    <span class="block text-[10px] text-emerald-700 font-bold mt-1">✓ Gambar {{ count($prevImgs) > 1 ? '#' . ($pii + 1) . ' ' : '' }}tersimpan di server</span>
                                 </div>
-                            @endif
+                            @endforeach
                         </div>
 
                     @elseif($field['type'] === 'dropdown')
@@ -407,126 +421,139 @@
         }
 
         // File size validation handler
-        function handleFileChange(input, fieldName, maxMb = 5) {
-            const file = input.files[0];
-            if (!file) return;
+        function handleFileChange(input, fieldName, maxMb = 5, maxFiles = 1) {
+            const files = Array.from(input.files || []);
+            if (files.length === 0) return;
 
-            const maxSize = maxMb * 1024 * 1024;
-            const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
-
-            if (file.size > maxSize) {
-                addLog('Error', `Berkas "${file.name}" untuk "${fieldName}" berukuran ${fileSizeMb} MB. Melebihi batas maksimal ${maxMb} MB!`);
-                alert(`Batas ukuran berkas adalah ${maxMb} MB. Berkas Anda (${fileSizeMb} MB) terlalu besar dan ditolak.`);
-                input.value = ''; // Reset file input
+            if (files.length > maxFiles) {
+                addLog('Error', `Jumlah berkas untuk "${fieldName}" melebihi batas maksimal ${maxFiles} berkas.`);
+                alert(`Maksimal berkas yang dapat diunggah untuk "${fieldName}" adalah ${maxFiles} berkas.`);
+                input.value = '';
                 input.classList.remove('border-slate-200', 'border-emerald-350');
                 input.classList.add('border-rose-300', 'bg-rose-50/10');
-            } else {
-                input.classList.remove('border-rose-300', 'bg-rose-50/10');
-                input.classList.add('border-emerald-350', 'bg-emerald-50/10');
-                addLog('Berkas', `Berkas "${file.name}" (${fileSizeMb} MB) lolos validasi ukuran & siap diunggah.`);
-            }
-        }
-
-        // Image compression and size check
-        function compressAndPreviewImage(input, previewId, fieldName, maxMb = 5) {
-            const file = input.files[0];
-            const previewContainer = document.getElementById(previewId);
-            if (!previewContainer) return;
-            
-            previewContainer.innerHTML = '';
-            
-            if (!file) return;
-
-            // Verify if it's an image
-            if (!file.type.startsWith('image/')) {
-                previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Berkas wajib berupa gambar.</span>';
-                addLog('Error', `Berkas untuk "${fieldName}" bukan berupa gambar yang valid.`);
                 return;
             }
 
-            const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
-            addLog('Berkas', `Membaca gambar "${file.name}" (${fileSizeMb} MB) untuk "${fieldName}"...`);
+            const maxSize = maxMb * 1024 * 1024;
+            for (const file of files) {
+                const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                if (file.size > maxSize) {
+                    addLog('Error', `Berkas "${file.name}" untuk "${fieldName}" berukuran ${fileSizeMb} MB. Melebihi batas maksimal ${maxMb} MB!`);
+                    alert(`Batas ukuran berkas adalah ${maxMb} MB. Berkas "${file.name}" (${fileSizeMb} MB) terlalu besar dan ditolak.`);
+                    input.value = '';
+                    input.classList.remove('border-slate-200', 'border-emerald-350');
+                    input.classList.add('border-rose-300', 'bg-rose-50/10');
+                    return;
+                }
+            }
 
-            // Preview container design
-            const imgWrapper = document.createElement('div');
-            imgWrapper.className = 'relative inline-block mt-2';
-            
-            const imgPreview = document.createElement('img');
-            imgPreview.className = 'max-w-xs max-h-48 rounded-xl border border-slate-200 shadow-sm object-cover';
-            imgPreview.src = URL.createObjectURL(file);
-            
-            imgWrapper.appendChild(imgPreview);
-            previewContainer.appendChild(imgWrapper);
+            input.classList.remove('border-rose-300', 'bg-rose-50/10');
+            input.classList.add('border-emerald-350', 'bg-emerald-50/10');
+            addLog('Berkas', `${files.length} berkas untuk "${fieldName}" lolos validasi ukuran & siap diunggah.`);
+        }
 
-            // Size info
-            const infoText = document.createElement('p');
-            infoText.className = 'text-[10px] text-slate-400 font-mono mt-1';
-            infoText.innerText = `Ukuran Asli: ${fileSizeMb} MB`;
-            previewContainer.appendChild(infoText);
+        // Image compression and size check (supports single or multiple images)
+        function compressAndPreviewImage(input, previewId, fieldName, maxMb = 5, maxFiles = 1) {
+            const files = Array.from(input.files || []);
+            const previewContainer = document.getElementById(previewId);
+            if (!previewContainer) return;
 
-            // Compress using HTML Canvas
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement('canvas');
-                    let width = img.width;
-                    let height = img.height;
+            previewContainer.innerHTML = '';
+            if (files.length === 0) return;
 
-                    // Max dimensions for compression (1200px max width/height)
-                    const MAX_SIZE = 1200;
-                    if (width > height) {
-                        if (width > MAX_SIZE) {
+            if (files.length > maxFiles) {
+                addLog('Error', `Jumlah gambar untuk "${fieldName}" (${files.length}) melebihi batas maksimal ${maxFiles} gambar!`);
+                alert(`Maksimal gambar yang dapat diunggah untuk "${fieldName}" adalah ${maxFiles} gambar.`);
+                input.value = '';
+                input.classList.remove('border-slate-200', 'border-emerald-350');
+                input.classList.add('border-rose-300', 'bg-rose-50/10');
+                return;
+            }
+
+            for (const f of files) {
+                if (!f.type.startsWith('image/')) {
+                    previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Semua berkas wajib berupa gambar (PNG/JPG).</span>';
+                    addLog('Error', `Berkas "${f.name}" untuk "${fieldName}" bukan berupa gambar yang valid.`);
+                    input.value = '';
+                    return;
+                }
+            }
+
+            const dataTransfer = new DataTransfer();
+            let processedCount = 0;
+
+            files.forEach((file, idx) => {
+                const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
+                addLog('Berkas', `Membaca gambar #${idx + 1} "${file.name}" (${fileSizeMb} MB) untuk "${fieldName}"...`);
+
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'relative inline-block mt-2';
+
+                const imgPreview = document.createElement('img');
+                imgPreview.className = 'max-w-xs max-h-48 rounded-xl border border-slate-200 shadow-sm object-cover';
+                imgPreview.src = URL.createObjectURL(file);
+
+                const infoText = document.createElement('p');
+                infoText.className = 'text-[10px] text-slate-400 font-mono mt-1';
+                infoText.innerText = `Gambar #${idx + 1} • Asli: ${fileSizeMb} MB`;
+
+                imgWrapper.appendChild(imgPreview);
+                imgWrapper.appendChild(infoText);
+                previewContainer.appendChild(imgWrapper);
+
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const img = new Image();
+                    img.onload = function () {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        const MAX_SIZE = 1200;
+                        if (width > height && width > MAX_SIZE) {
                             height *= MAX_SIZE / width;
                             width = MAX_SIZE;
-                        }
-                    } else {
-                        if (height > MAX_SIZE) {
+                        } else if (height >= width && height > MAX_SIZE) {
                             width *= MAX_SIZE / height;
                             height = MAX_SIZE;
                         }
-                    }
+                        canvas.width = width;
+                        canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
 
-                    canvas.width = width;
-                    canvas.height = height;
+                        canvas.toBlob(function (blob) {
+                            const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + "_compressed.jpg", {
+                                type: 'image/jpeg',
+                                lastModified: Date.now()
+                            });
+                            const compSizeMb = (compressedFile.size / (1024 * 1024)).toFixed(2);
 
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
+                            if (compressedFile.size > maxMb * 1024 * 1024) {
+                                addLog('Error', `Gambar #${idx + 1} terkompresi (${compSizeMb} MB) melebihi batas maksimal ${maxMb} MB!`);
+                                alert(`Batas ukuran gambar terkompresi adalah ${maxMb} MB. Gambar "${file.name}" (${compSizeMb} MB) terlalu besar.`);
+                                input.value = '';
+                                previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Gambar ditolak karena terlalu besar.</span>';
+                                input.classList.remove('border-slate-200', 'border-emerald-350');
+                                input.classList.add('border-rose-300', 'bg-rose-50/10');
+                                return;
+                            }
 
-                    // Compress to jpeg quality 0.75
-                    canvas.toBlob(function(blob) {
-                        const compressedFile = new File([blob], file.name.replace(/\.[^/.]+$/, "") + "_compressed.jpg", {
-                            type: 'image/jpeg',
-                            lastModified: Date.now()
-                        });
-
-                        const compSizeMb = (compressedFile.size / (1024 * 1024)).toFixed(2);
-
-                        if (compressedFile.size > maxMb * 1024 * 1024) {
-                            addLog('Error', `Gambar terkompresi (${compSizeMb} MB) masih melebihi batas maksimal ${maxMb} MB!`);
-                            alert(`Batas ukuran gambar terkompresi adalah ${maxMb} MB. Hasil kompresi (${compSizeMb} MB) terlalu besar dan ditolak.`);
-                            input.value = ''; // Reset file input
-                            previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Gambar ditolak karena terlalu besar.</span>';
-                            input.classList.remove('border-slate-200', 'border-emerald-350');
-                            input.classList.add('border-rose-300', 'bg-rose-50/10');
-                        } else {
-                            // Inject back to input files using DataTransfer
-                            const dataTransfer = new DataTransfer();
                             dataTransfer.items.add(compressedFile);
-                            input.files = dataTransfer.files;
+                            processedCount++;
+                            infoText.innerText = `Gambar #${idx + 1} • Asli: ${fileSizeMb} MB | Kompresi: ${compSizeMb} MB`;
 
-                            input.classList.remove('border-rose-300', 'bg-rose-50/10');
-                            input.classList.add('border-emerald-350', 'bg-emerald-50/10');
-
-                            // Update size info
-                            infoText.innerText = `Ukuran Asli: ${fileSizeMb} MB | Ukuran Kompresi: ${compSizeMb} MB`;
-                            addLog('Berkas', `Gambar terkompresi berhasil dibuat (${compSizeMb} MB) & siap diunggah.`);
-                        }
-                    }, 'image/jpeg', 0.75);
+                            if (processedCount === files.length) {
+                                input.files = dataTransfer.files;
+                                input.classList.remove('border-rose-300', 'bg-rose-50/10');
+                                input.classList.add('border-emerald-350', 'bg-emerald-50/10');
+                                addLog('Berkas', `${files.length} gambar terkompresi siap diunggah.`);
+                                if (typeof updateFormProgress === 'function') updateFormProgress();
+                            }
+                        }, 'image/jpeg', 0.75);
+                    };
+                    img.src = e.target.result;
                 };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
+                reader.readAsDataURL(file);
+            });
         }
 
         // Autosave logic
@@ -911,14 +938,13 @@
                     let totalSize = 0;
                     
                     fileInputs.forEach(input => {
-                        const file = input.files[0];
-                        if (file) {
+                        Array.from(input.files || []).forEach(file => {
                             totalSize += file.size;
                             if (file.size > 5 * 1024 * 1024) {
                                 sizeExceeded = true;
                                 addLog('Error', `Pengiriman dibatalkan: Berkas "${file.name}" melebihi batas 5 MB!`);
                             }
-                        }
+                        });
                     });
 
                     if (sizeExceeded) {

@@ -154,12 +154,20 @@ if ($request->sort === 'soonest') {
             
             if ($field['type'] === 'checkbox') {
                 $rules[$fieldName] = $isFieldRequired ? 'required|array|min:1' : 'nullable|array';
+            } elseif ($field['type'] === 'file' || $field['type'] === 'image') {
+                $maxFiles = max(1, (int) ($field['max_files'] ?? 1));
+                if ($maxFiles > 1) {
+                    $rules[$fieldName] = $isFieldRequired ? "required|array|min:1|max:{$maxFiles}" : "nullable|array|max:{$maxFiles}";
+                    $rules[$fieldName . '.*'] = 'file|mimes:pdf,doc,docx,xls,xlsx,zip,rar,jpg,jpeg,png|max:5120';
+                    $messages[$fieldName . '.max'] = "Jumlah berkas '" . $field['name'] . "' maksimal {$maxFiles} file!";
+                    $messages[$fieldName . '.*.max'] = "Ukuran setiap berkas '" . $field['name'] . "' tidak boleh melebihi 5 MB!";
+                } else {
+                    $rules[$fieldName] = ($isFieldRequired ? 'required' : 'nullable') . '|file|mimes:pdf,doc,docx,xls,xlsx,zip,rar,jpg,jpeg,png|max:5120';
+                }
             } else {
                 $rules[$fieldName] = $isFieldRequired ? 'required' : 'nullable';
-                
-                if ($field['type'] === 'file' || $field['type'] === 'image') {
-                    $rules[$fieldName] .= '|file|mimes:pdf,doc,docx,xls,xlsx,zip,rar,jpg,jpeg,png|max:5120';
-                } elseif ($field['type'] === 'datetime') {
+
+                if ($field['type'] === 'datetime') {
                     $rules[$fieldName] .= '|date';
                 } elseif ($field['type'] === 'url') {
                     $rules[$fieldName] .= '|url|max:3000';
@@ -189,12 +197,24 @@ if ($request->sort === 'soonest') {
                 }
 
                 if ($field['type'] === 'file' || $field['type'] === 'image') {
+                    $maxFiles = max(1, (int) ($field['max_files'] ?? 1));
                     if ($request->hasFile($fieldName)) {
-                        $value = $request->file($fieldName)->store('program_submissions', 'public');
+                        $uploaded = $request->file($fieldName);
+                        if (is_array($uploaded)) {
+                            $paths = [];
+                            foreach (array_slice($uploaded, 0, $maxFiles) as $fileObj) {
+                                $paths[] = $fileObj->store('program_submissions', 'public');
+                            }
+                            $value = $paths;
+                        } else {
+                            $value = $uploaded->store('program_submissions', 'public');
+                        }
                         // Hapus file lama jika diunggah file pengganti baru
                         $oldPath = $previousValues->get($field['name'])['value'] ?? null;
-                        if ($oldPath) {
-                            \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+                        foreach ((array) $oldPath as $op) {
+                            if ($op) {
+                                \Illuminate\Support\Facades\Storage::disk('public')->delete($op);
+                            }
                         }
                     } else {
                         // Pertahankan file lama
@@ -248,10 +268,11 @@ if ($request->sort === 'soonest') {
                 foreach ($processedValues as $item) {
                     $label = e((string) ($item['field_name'] ?? 'Pertanyaan'));
                     $val = $item['value'] ?? '-';
-                    if (is_array($val)) {
+                    if (in_array($item['type'] ?? '', ['file', 'image'], true) && $val) {
+                        $names = array_map(fn ($p) => basename((string) $p), (array) $val);
+                        $display = 'Berkas terunggah (' . e(implode(', ', $names)) . ')';
+                    } elseif (is_array($val)) {
                         $display = e(implode(', ', $val));
-                    } elseif (in_array($item['type'] ?? '', ['file', 'image'], true) && $val) {
-                        $display = 'Berkas terunggah (' . e(basename((string) $val)) . ')';
                     } else {
                         $display = e((string) ($val !== '' && $val !== null ? $val : '-'));
                     }
@@ -343,12 +364,24 @@ if ($request->sort === 'soonest') {
                 }
 
                 if ($field['type'] === 'file' || $field['type'] === 'image') {
+                    $maxFiles = max(1, (int) ($field['max_files'] ?? 1));
                     if ($request->hasFile($fieldName)) {
-                        $value = $request->file($fieldName)->store('program_submissions', 'public');
+                        $uploaded = $request->file($fieldName);
+                        if (is_array($uploaded)) {
+                            $paths = [];
+                            foreach (array_slice($uploaded, 0, $maxFiles) as $fileObj) {
+                                $paths[] = $fileObj->store('program_submissions', 'public');
+                            }
+                            $value = $paths;
+                        } else {
+                            $value = $uploaded->store('program_submissions', 'public');
+                        }
                         // Hapus file lama jika diunggah file pengganti baru
                         $oldPath = $previousValues->get($field['name'])['value'] ?? null;
-                        if ($oldPath) {
-                            \Illuminate\Support\Facades\Storage::disk('public')->delete($oldPath);
+                        foreach ((array) $oldPath as $op) {
+                            if ($op) {
+                                \Illuminate\Support\Facades\Storage::disk('public')->delete($op);
+                            }
                         }
                     } else {
                         // Pertahankan file lama
