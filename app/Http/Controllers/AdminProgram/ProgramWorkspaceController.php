@@ -548,41 +548,49 @@ class ProgramWorkspaceController extends Controller
         // 2. Ambil data pendaftaran peserta
         $registration = Registration::where('program_id', $id)->findOrFail($registrationId);
 
-        // 3. Ambil data kuesioner aktif pendaftar dan hapus berkas-berkas fisiknya jika ada
-        $stageData = RegistrationStageData::where('registration_id', $registrationId)
-            ->where('program_stage_id', $registration->current_stage_id)
-            ->first();
+        // 3. Ambil seluruh data kuesioner pendaftar dan hapus berkas-berkas fisiknya jika ada
+        $stageSubmissions = RegistrationStageData::where('registration_id', $registrationId)->get();
 
-        if ($stageData) {
-            // Hapus file fisik dari storage jika ada file yang diunggah
+        foreach ($stageSubmissions as $stageData) {
             if (is_array($stageData->form_values)) {
                 foreach ($stageData->form_values as $item) {
                     if (isset($item['type']) && ($item['type'] === 'file' || $item['type'] === 'image')) {
                         $filePath = $item['value'] ?? null;
-                        if ($filePath) {
-                            \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
+                        foreach ((array) $filePath as $fp) {
+                            if ($fp) {
+                                \Illuminate\Support\Facades\Storage::disk('public')->delete($fp);
+                            }
                         }
                     }
                 }
             }
-
-            // Hapus data stage data
             $stageData->delete();
         }
 
-        // 4. Update status check metadata ke unopened
+        // Hapus berkas gatekeeper/biodata jika ada
+        if (!empty($registration->biodata_values) && is_array($registration->biodata_values)) {
+            foreach ($registration->biodata_values as $val) {
+                if (is_string($val) && (str_starts_with($val, 'gatekeeper_docs/') || str_starts_with($val, 'program_submissions/'))) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($val);
+                }
+            }
+        }
+
+        // 4. Hapus metadata checking agar tidak tersisa
         $checkingFile = storage_path('app/checking_metadata_' . $id . '.json');
         if (file_exists($checkingFile)) {
             $checkingData = json_decode(file_get_contents($checkingFile), true) ?? [];
             if (isset($checkingData[$registrationId])) {
-                $checkingData[$registrationId]['is_checked'] = false;
-                $checkingData[$registrationId]['status'] = 'unopened';
+                unset($checkingData[$registrationId]);
                 file_put_contents($checkingFile, json_encode($checkingData, JSON_PRETTY_PRINT));
             }
         }
 
+        // 5. Hapus data registrasi agar peserta benar-benar hilang dari daftar dan bisa mendaftar ulang dari awal
+        $registration->delete();
+
         return redirect()->route('adminprogram.programs.workspace', $id)
-            ->with('success', 'Jawaban kuesioner pendaftar berhasil dihapus/dikosongkan kembali!');
+            ->with('success', 'Data pendaftaran dan seluruh jawaban peserta berhasil dihapus!');
     }
 
     public function resetApplicantSingleAnswer(Request $request, $id, $registrationId)

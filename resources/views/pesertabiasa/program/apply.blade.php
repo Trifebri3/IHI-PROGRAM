@@ -420,86 +420,141 @@
             console.log(`[${time}] [${category}] ${message}`);
         }
 
-        // File size validation handler
-        function handleFileChange(input, fieldName, maxMb = 5, maxFiles = 1) {
-            const files = Array.from(input.files || []);
-            if (files.length === 0) return;
+        window._multiImageStore = window._multiImageStore || {};
+        window._multiFileStore = window._multiFileStore || {};
 
-            if (files.length > maxFiles) {
+        function renderMultiImagePreviews(input, previewId, maxFiles) {
+            const previewContainer = document.getElementById(previewId);
+            if (!previewContainer) return;
+            const stored = window._multiImageStore[previewId] || [];
+            previewContainer.innerHTML = '';
+
+            const dt = new DataTransfer();
+            stored.forEach(item => dt.items.add(item.file));
+            input.files = dt.files;
+
+            if (stored.length === 0) {
+                input.classList.remove('border-emerald-350', 'bg-emerald-50/10');
+                if (typeof updateFormProgress === 'function') updateFormProgress();
+                return;
+            }
+
+            if (maxFiles > 1) {
+                const counter = document.createElement('div');
+                counter.className = 'w-full text-[11px] font-bold text-emerald-700';
+                counter.innerText = `Terpilih: ${stored.length} / ${maxFiles} gambar${stored.length < maxFiles ? ' (Klik tombol pilih file lagi untuk menambah gambar berikutnya)' : ' (Sudah lengkap)'}`;
+                previewContainer.appendChild(counter);
+            }
+
+            stored.forEach((item, idx) => {
+                const imgWrapper = document.createElement('div');
+                imgWrapper.className = 'relative inline-block mt-1 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs';
+
+                const imgPreview = document.createElement('img');
+                imgPreview.className = 'max-w-[180px] max-h-40 rounded-lg object-cover';
+                imgPreview.src = item.previewUrl;
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.innerHTML = '&times;';
+                removeBtn.title = 'Hapus gambar ini';
+                removeBtn.className = 'absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold shadow hover:bg-rose-700 flex items-center justify-center cursor-pointer';
+                removeBtn.onclick = function () {
+                    window._multiImageStore[previewId].splice(idx, 1);
+                    renderMultiImagePreviews(input, previewId, maxFiles);
+                };
+
+                const infoText = document.createElement('p');
+                infoText.className = 'text-[10px] text-slate-500 font-mono mt-1';
+                infoText.innerText = `#${idx + 1} • ${item.info}`;
+
+                imgWrapper.appendChild(imgPreview);
+                imgWrapper.appendChild(removeBtn);
+                imgWrapper.appendChild(infoText);
+                previewContainer.appendChild(imgWrapper);
+            });
+
+            input.classList.remove('border-rose-300', 'bg-rose-50/10');
+            input.classList.add('border-emerald-350', 'bg-emerald-50/10');
+            if (typeof updateFormProgress === 'function') updateFormProgress();
+        }
+
+        // File size validation handler (supports accumulating multiple files up to maxFiles)
+        function handleFileChange(input, fieldName, maxMb = 5, maxFiles = 1) {
+            const newFiles = Array.from(input.files || []);
+            if (newFiles.length === 0) return;
+
+            const storeKey = input.name || fieldName;
+            const existing = maxFiles > 1 ? (window._multiFileStore[storeKey] || []) : [];
+
+            if (existing.length + newFiles.length > maxFiles) {
                 addLog('Error', `Jumlah berkas untuk "${fieldName}" melebihi batas maksimal ${maxFiles} berkas.`);
                 alert(`Maksimal berkas yang dapat diunggah untuk "${fieldName}" adalah ${maxFiles} berkas.`);
-                input.value = '';
-                input.classList.remove('border-slate-200', 'border-emerald-350');
-                input.classList.add('border-rose-300', 'bg-rose-50/10');
+                const dtRestore = new DataTransfer();
+                existing.forEach(f => dtRestore.items.add(f));
+                input.files = dtRestore.files;
                 return;
             }
 
             const maxSize = maxMb * 1024 * 1024;
-            for (const file of files) {
+            for (const file of newFiles) {
                 const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
                 if (file.size > maxSize) {
                     addLog('Error', `Berkas "${file.name}" untuk "${fieldName}" berukuran ${fileSizeMb} MB. Melebihi batas maksimal ${maxMb} MB!`);
                     alert(`Batas ukuran berkas adalah ${maxMb} MB. Berkas "${file.name}" (${fileSizeMb} MB) terlalu besar dan ditolak.`);
-                    input.value = '';
-                    input.classList.remove('border-slate-200', 'border-emerald-350');
-                    input.classList.add('border-rose-300', 'bg-rose-50/10');
+                    const dtRestore = new DataTransfer();
+                    existing.forEach(f => dtRestore.items.add(f));
+                    input.files = dtRestore.files;
                     return;
                 }
             }
+
+            const combined = existing.concat(newFiles);
+            window._multiFileStore[storeKey] = combined;
+            const dt = new DataTransfer();
+            combined.forEach(f => dt.items.add(f));
+            input.files = dt.files;
 
             input.classList.remove('border-rose-300', 'bg-rose-50/10');
             input.classList.add('border-emerald-350', 'bg-emerald-50/10');
-            addLog('Berkas', `${files.length} berkas untuk "${fieldName}" lolos validasi ukuran & siap diunggah.`);
+            addLog('Berkas', `${combined.length} berkas untuk "${fieldName}" lolos validasi ukuran & siap diunggah.`);
         }
 
-        // Image compression and size check (supports single or multiple images)
+        // Image compression and size check (accumulates up to maxFiles even when picked one-by-one)
         function compressAndPreviewImage(input, previewId, fieldName, maxMb = 5, maxFiles = 1) {
-            const files = Array.from(input.files || []);
+            const newFiles = Array.from(input.files || []);
             const previewContainer = document.getElementById(previewId);
             if (!previewContainer) return;
 
-            previewContainer.innerHTML = '';
-            if (files.length === 0) return;
+            if (newFiles.length === 0) return;
 
-            if (files.length > maxFiles) {
-                addLog('Error', `Jumlah gambar untuk "${fieldName}" (${files.length}) melebihi batas maksimal ${maxFiles} gambar!`);
-                alert(`Maksimal gambar yang dapat diunggah untuk "${fieldName}" adalah ${maxFiles} gambar.`);
-                input.value = '';
-                input.classList.remove('border-slate-200', 'border-emerald-350');
-                input.classList.add('border-rose-300', 'bg-rose-50/10');
+            const existing = maxFiles > 1 ? (window._multiImageStore[previewId] || []) : [];
+
+            if (existing.length + newFiles.length > maxFiles) {
+                addLog('Error', `Jumlah gambar untuk "${fieldName}" melebihi batas maksimal ${maxFiles} gambar!`);
+                alert(`Maksimal gambar yang dapat diunggah untuk "${fieldName}" adalah ${maxFiles} gambar. Hapus salah satu gambar terlebih dahulu jika ingin mengganti.`);
+                renderMultiImagePreviews(input, previewId, maxFiles);
                 return;
             }
 
-            for (const f of files) {
+            for (const f of newFiles) {
                 if (!f.type.startsWith('image/')) {
-                    previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Semua berkas wajib berupa gambar (PNG/JPG).</span>';
+                    alert(`Berkas "${f.name}" bukan berupa gambar (PNG/JPG).`);
                     addLog('Error', `Berkas "${f.name}" untuk "${fieldName}" bukan berupa gambar yang valid.`);
-                    input.value = '';
+                    renderMultiImagePreviews(input, previewId, maxFiles);
                     return;
                 }
             }
 
-            const dataTransfer = new DataTransfer();
-            let processedCount = 0;
+            if (maxFiles === 1) {
+                window._multiImageStore[previewId] = [];
+            } else {
+                window._multiImageStore[previewId] = existing;
+            }
 
-            files.forEach((file, idx) => {
+            newFiles.forEach((file, idx) => {
                 const fileSizeMb = (file.size / (1024 * 1024)).toFixed(2);
-                addLog('Berkas', `Membaca gambar #${idx + 1} "${file.name}" (${fileSizeMb} MB) untuk "${fieldName}"...`);
-
-                const imgWrapper = document.createElement('div');
-                imgWrapper.className = 'relative inline-block mt-2';
-
-                const imgPreview = document.createElement('img');
-                imgPreview.className = 'max-w-xs max-h-48 rounded-xl border border-slate-200 shadow-sm object-cover';
-                imgPreview.src = URL.createObjectURL(file);
-
-                const infoText = document.createElement('p');
-                infoText.className = 'text-[10px] text-slate-400 font-mono mt-1';
-                infoText.innerText = `Gambar #${idx + 1} • Asli: ${fileSizeMb} MB`;
-
-                imgWrapper.appendChild(imgPreview);
-                imgWrapper.appendChild(infoText);
-                previewContainer.appendChild(imgWrapper);
+                addLog('Berkas', `Membaca gambar "${file.name}" (${fileSizeMb} MB) untuk "${fieldName}"...`);
 
                 const reader = new FileReader();
                 reader.onload = function (e) {
@@ -528,26 +583,21 @@
                             const compSizeMb = (compressedFile.size / (1024 * 1024)).toFixed(2);
 
                             if (compressedFile.size > maxMb * 1024 * 1024) {
-                                addLog('Error', `Gambar #${idx + 1} terkompresi (${compSizeMb} MB) melebihi batas maksimal ${maxMb} MB!`);
+                                addLog('Error', `Gambar terkompresi (${compSizeMb} MB) melebihi batas maksimal ${maxMb} MB!`);
                                 alert(`Batas ukuran gambar terkompresi adalah ${maxMb} MB. Gambar "${file.name}" (${compSizeMb} MB) terlalu besar.`);
-                                input.value = '';
-                                previewContainer.innerHTML = '<span class="text-xs text-rose-600 font-bold">Gambar ditolak karena terlalu besar.</span>';
-                                input.classList.remove('border-slate-200', 'border-emerald-350');
-                                input.classList.add('border-rose-300', 'bg-rose-50/10');
+                                renderMultiImagePreviews(input, previewId, maxFiles);
                                 return;
                             }
 
-                            dataTransfer.items.add(compressedFile);
-                            processedCount++;
-                            infoText.innerText = `Gambar #${idx + 1} • Asli: ${fileSizeMb} MB | Kompresi: ${compSizeMb} MB`;
-
-                            if (processedCount === files.length) {
-                                input.files = dataTransfer.files;
-                                input.classList.remove('border-rose-300', 'bg-rose-50/10');
-                                input.classList.add('border-emerald-350', 'bg-emerald-50/10');
-                                addLog('Berkas', `${files.length} gambar terkompresi siap diunggah.`);
-                                if (typeof updateFormProgress === 'function') updateFormProgress();
+                            if (window._multiImageStore[previewId].length < maxFiles) {
+                                window._multiImageStore[previewId].push({
+                                    file: compressedFile,
+                                    previewUrl: URL.createObjectURL(compressedFile),
+                                    info: `${compSizeMb} MB`
+                                });
                             }
+                            renderMultiImagePreviews(input, previewId, maxFiles);
+                            addLog('Berkas', `Gambar "${file.name}" terkompresi (${compSizeMb} MB) siap diunggah.`);
                         }, 'image/jpeg', 0.75);
                     };
                     img.src = e.target.result;
@@ -987,9 +1037,11 @@
                         localStorage.removeItem(draftKey);
                         form.reset();
                         
-                        // Clear image previews
+                        // Clear image previews & multi-upload stores
                         const previews = document.querySelectorAll('[id^="img_preview_"]');
                         previews.forEach(p => p.innerHTML = '');
+                        window._multiImageStore = {};
+                        window._multiFileStore = {};
                         
                         // Clear validation classes
                         const fileInputs = form.querySelectorAll('input[type="file"]');
