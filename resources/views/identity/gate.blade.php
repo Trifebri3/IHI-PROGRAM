@@ -28,75 +28,85 @@
         <!-- FORM INPUT -->
         <div class="p-8 md:p-12 w-full md:w-2/3">
             <h2 class="text-xl font-black text-slate-900">Lengkapi Data Identitas</h2>
-            <p class="text-xs text-slate-400 mt-1 mb-8">Data ini wajib diisi untuk membuka akses penuh ke dalam ekosistem program kerja.</p>
+            <p class="text-xs text-slate-500 mt-1 mb-6">Cukup 2 langkah singkat: <strong>1) Unggah Foto Profil</strong> dan <strong>2) Pilih Alamat Domisili</strong>. Kolom bertanda <span class="text-rose-500 font-bold">*</span> wajib diisi.</p>
 
             @if ($errors->any())
-                <div class="bg-rose-50 text-rose-600 p-4 rounded-xl text-[11px] font-bold mb-6 border border-rose-100">
-                    <ul class="list-disc pl-4">
+                <div class="bg-rose-50 text-rose-800 p-4 rounded-xl text-xs font-bold mb-6 border-2 border-rose-300">
+                    <div class="mb-1">&#9888;&#65039; Data Belum Tersimpan — Periksa Bagian Berikut:</div>
+                    <ul class="list-disc pl-4 space-y-0.5 font-semibold">
                         @foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach
                     </ul>
                 </div>
             @endif
 
-            <form action="{{ route('identity.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
+            <form id="gatekeeper-form" action="{{ route('identity.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5" novalidate>
                 @csrf
 
-                <!-- UPLOAD FOTO -->
-                <div class="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center hover:border-emerald-500 transition cursor-pointer flex flex-col items-center justify-center">
-                    <input type="file" name="photo" id="photo" class="hidden" accept="image/png, image/jpeg, image/jpg" onchange="previewPhoto(this)" required>
-                    <label for="photo" class="cursor-pointer flex flex-col items-center space-y-3">
-                        <div id="photo-preview-container" class="hidden w-24 h-24 rounded-full border border-slate-200 overflow-hidden shadow-sm flex items-center justify-center bg-slate-50">
-                            <img id="photo-preview-img" src="" class="w-full h-full object-cover">
+                <!-- 1. UPLOAD FOTO -->
+                <div id="photo-dropzone" class="border-2 border-dashed {{ $errors->has('photo') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200' }} rounded-2xl p-5 text-center hover:border-emerald-500 transition cursor-pointer flex flex-col items-center justify-center">
+                    <input type="file" name="photo" id="photo" class="hidden" accept="image/png, image/jpeg, image/jpg" onchange="handleGatePhoto(this)" required>
+                    <label for="photo" class="cursor-pointer flex flex-col items-center space-y-2.5 w-full">
+                        <div id="photo-preview-container" class="hidden w-24 h-24 rounded-full border-2 border-emerald-400 overflow-hidden shadow-sm flex items-center justify-center bg-slate-50">
+                            <img id="photo-preview-img" src="" class="w-full h-full object-cover" alt="Preview Foto Profil">
                         </div>
-                        <span id="file-label" class="text-xs font-bold text-slate-600 block">Klik untuk unggah Foto Profil (.jpg/.png)</span>
+                        <span id="file-label" class="text-xs font-bold text-slate-700 block">1. Klik untuk unggah Foto Profil <span class="text-rose-500">*</span></span>
+                        <span class="text-[11px] text-slate-400">Format: JPG atau PNG &bull; Maksimal 2 MB (otomatis dikompres dari HP)</span>
                     </label>
+                    <p id="photo-client-err" class="hidden text-xs font-bold text-rose-600 mt-2"></p>
                 </div>
 
-                <!-- GRID ALAMAT DENGAN DROPDOWN PROVINSI + INPUT BIASA UNTUK KABUPATEN, KECAMATAN, DESA, KAMPUNG -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Negara (Select/Dropdown) -->
-                    <select name="negara" id="negara" class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500" required>
-                        <option value="">Pilih Negara</option>
-                        <option value="Indonesia" selected>Indonesia</option>
-                        <option value="Malaysia">Malaysia</option>
-                        <option value="Singapura">Singapura</option>
-                        <option value="Thailand">Thailand</option>
-                    </select>
-                    <!-- Provinsi (Select/Dropdown) -->
-                    <select name="provinsi" id="provinsi" class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500" required>
-                        <option value="">Pilih Provinsi</option>
-                    </select>
-
-                    <!-- Kabupaten (Select/Dropdown) -->
-                    <select name="kabupaten" id="kabupaten" class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500" required>
-                        <option value="">Pilih Kabupaten/Kota</option>
-                    </select>
-
-                    <!-- Kecamatan (Select/Dropdown) -->
-                    <select name="kecamatan" id="kecamatan" class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500" required>
-                        <option value="">Pilih Kecamatan</option>
-                    </select>
-
-                    <!-- Desa (Select/Dropdown) -->
-                    <select name="desa" id="desa" class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500" required>
-                        <option value="">Pilih Desa/Kelurahan</option>
-                    </select>
-
-                    <!-- Kampung (Input Biasa) -->
-                    <input 
-                        type="text" 
-                        name="kampung" 
-                        id="kampung" 
-                        placeholder="Kampung/Dusun (Opsional)"
-                        class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500"
-                    >
+                <!-- 2. GRID ALAMAT -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label for="negara" class="block font-bold text-slate-700 mb-1">Negara <span class="text-rose-500">*</span></label>
+                        <select name="negara" id="negara" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500" required>
+                            <option value="">Pilih Negara</option>
+                            <option value="Indonesia" @selected(old('negara', 'Indonesia') === 'Indonesia')>Indonesia</option>
+                            <option value="Malaysia" @selected(old('negara') === 'Malaysia')>Malaysia</option>
+                            <option value="Singapura" @selected(old('negara') === 'Singapura')>Singapura</option>
+                            <option value="Thailand" @selected(old('negara') === 'Thailand')>Thailand</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="provinsi" class="block font-bold text-slate-700 mb-1">Provinsi <span class="text-rose-500">*</span></label>
+                        <select name="provinsi" id="provinsi" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500" required>
+                            <option value="">Pilih Provinsi</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="kabupaten" class="block font-bold text-slate-700 mb-1">Kabupaten / Kota <span class="text-rose-500">*</span></label>
+                        <select name="kabupaten" id="kabupaten" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500" required>
+                            <option value="">Pilih Kabupaten/Kota</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="kecamatan" class="block font-bold text-slate-700 mb-1">Kecamatan <span class="text-rose-500">*</span></label>
+                        <select name="kecamatan" id="kecamatan" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500" required>
+                            <option value="">Pilih Kecamatan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="desa" class="block font-bold text-slate-700 mb-1">Desa / Kelurahan <span class="text-rose-500">*</span></label>
+                        <select name="desa" id="desa" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500" required>
+                            <option value="">Pilih Desa/Kelurahan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="kampung" class="block font-bold text-slate-700 mb-1">Kampung / Dusun <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="text" name="kampung" id="kampung" value="{{ old('kampung') }}" placeholder="Contoh: Dusun Sukamaju" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500">
+                    </div>
                 </div>
 
                 <!-- Detail Alamat -->
-                <input type="text" name="detail_alamat" placeholder="Detail Alamat / Patokan Jalan (RT/RW, No Rumah, dll) (Opsional)" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-emerald-500">
+                <div class="text-xs">
+                    <label for="detail_alamat" class="block font-bold text-slate-700 mb-1">Detail Alamat / Patokan Jalan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                    <input type="text" name="detail_alamat" id="detail_alamat" value="{{ old('detail_alamat') }}" placeholder="Contoh: Jl. Melati No. 12, RT 02 / RW 05" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:ring-2 focus:ring-emerald-500">
+                </div>
 
-                <button type="submit" class="w-full py-4 bg-emerald-600 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:bg-emerald-700 transition shadow-lg">
-                    Verifikasi Data & Buka Akses
+                <p id="gate-client-summary" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold"></p>
+
+                <button type="submit" id="gate-submit-btn" class="w-full py-4 bg-emerald-600 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:bg-emerald-700 transition shadow-lg">
+                    Verifikasi Data &amp; Buka Akses
                 </button>
             </form>
         </div>
@@ -365,7 +375,146 @@
         }
 
         negaraSelect.addEventListener('change', updateRegions);
-        document.addEventListener('DOMContentLoaded', updateRegions);
+        document.addEventListener('DOMContentLoaded', () => {
+            updateRegions();
+
+            // Silent Auto-Draft untuk kampung & detail_alamat
+            const GATE_DRAFT_KEY = 'ihi_gate_draft_{{ auth()->id() }}';
+            const kampungEl = document.getElementById('kampung');
+            const detailEl = document.getElementById('detail_alamat');
+            try {
+                const d = JSON.parse(localStorage.getItem(GATE_DRAFT_KEY) || '{}');
+                if (kampungEl && !kampungEl.value && d.kampung) kampungEl.value = d.kampung;
+                if (detailEl && !detailEl.value && d.detail_alamat) detailEl.value = d.detail_alamat;
+            } catch (e) {}
+            const saveGateDraft = () => {
+                try {
+                    localStorage.setItem(GATE_DRAFT_KEY, JSON.stringify({
+                        kampung: kampungEl?.value || '',
+                        detail_alamat: detailEl?.value || ''
+                    }));
+                } catch (e) {}
+            };
+            kampungEl?.addEventListener('input', saveGateDraft);
+            detailEl?.addEventListener('input', saveGateDraft);
+
+            // Friendly validation (mencegah hidden input photo gagal diam-diam)
+            const gateForm = document.getElementById('gatekeeper-form');
+            gateForm?.addEventListener('submit', (e) => {
+                const missing = [];
+                const photoEl = document.getElementById('photo');
+                const dropzone = document.getElementById('photo-dropzone');
+                const photoErr = document.getElementById('photo-client-err');
+                if (!photoEl?.files || photoEl.files.length === 0) {
+                    missing.push('Foto Profil');
+                    dropzone?.classList.add('border-rose-400', 'bg-rose-50/40');
+                    if (photoErr) {
+                        photoErr.textContent = '⚠ Foto Profil wajib diunggah terlebih dahulu.';
+                        photoErr.classList.remove('hidden');
+                    }
+                } else {
+                    dropzone?.classList.remove('border-rose-400', 'bg-rose-50/40');
+                    photoErr?.classList.add('hidden');
+                }
+
+                const reqMap = [
+                    ['negara', 'Negara'],
+                    ['provinsi', 'Provinsi'],
+                    ['kabupaten', 'Kabupaten/Kota'],
+                    ['kecamatan', 'Kecamatan'],
+                    ['desa', 'Desa/Kelurahan']
+                ];
+                reqMap.forEach(([id, label]) => {
+                    const el = document.getElementById(id);
+                    if (el && !String(el.value || '').trim()) {
+                        missing.push(label);
+                        el.classList.add('border-rose-400', 'bg-rose-50/40');
+                    } else if (el) {
+                        el.classList.remove('border-rose-400', 'bg-rose-50/40');
+                    }
+                });
+
+                const summary = document.getElementById('gate-client-summary');
+                if (missing.length > 0) {
+                    e.preventDefault();
+                    if (summary) {
+                        summary.textContent = '⚠ Mohon lengkapi terlebih dahulu: ' + missing.join(', ') + '.';
+                        summary.classList.remove('hidden');
+                        summary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    return;
+                }
+
+                summary?.classList.add('hidden');
+                const btn = document.getElementById('gate-submit-btn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Menyimpan Identitas...';
+                    btn.classList.add('opacity-75');
+                }
+            });
+        });
+
+        function handleGatePhoto(input) {
+            const previewContainer = document.getElementById('photo-preview-container');
+            const previewImg = document.getElementById('photo-preview-img');
+            const fileLabel = document.getElementById('file-label');
+            const photoErr = document.getElementById('photo-client-err');
+            const dropzone = document.getElementById('photo-dropzone');
+            photoErr?.classList.add('hidden');
+            dropzone?.classList.remove('border-rose-400', 'bg-rose-50/40');
+
+            const file = input.files && input.files[0];
+            if (!file) return;
+
+            if (file.type.startsWith('image/') && file.size > 900 * 1024 && typeof DataTransfer !== 'undefined') {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 1200;
+                        let w = img.width, h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const ratio = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * ratio); h = Math.round(h * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w; canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        canvas.toBlob(blob => {
+                            if (blob && blob.size <= 2 * 1024 * 1024) {
+                                const dt = new DataTransfer();
+                                dt.items.add(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+                                input.files = dt.files;
+                                if (previewImg) previewImg.src = canvas.toDataURL('image/jpeg', 0.82);
+                                previewContainer?.classList.remove('hidden');
+                                if (fileLabel) fileLabel.textContent = '✓ Foto siap diunggah (' + Math.round(blob.size / 1024) + ' KB) — Klik untuk ganti';
+                            }
+                        }, 'image/jpeg', 0.82);
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+                return;
+            }
+
+            if (file.size > 2 * 1024 * 1024) {
+                if (photoErr) {
+                    photoErr.textContent = '⚠ Ukuran foto ' + (file.size / 1024 / 1024).toFixed(2) + ' MB melebihi batas 2 MB.';
+                    photoErr.classList.remove('hidden');
+                }
+                input.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = e => {
+                if (previewImg) previewImg.src = e.target.result;
+                previewContainer?.classList.remove('hidden');
+                if (fileLabel) fileLabel.textContent = '✓ Foto dipilih (' + file.name + ') — Klik untuk ganti';
+            };
+            reader.readAsDataURL(file);
+        }
 
     </script>
     <style>

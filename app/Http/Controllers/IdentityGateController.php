@@ -21,7 +21,19 @@ class IdentityGateController extends Controller
             'desa' => 'required',
             'kampung' => 'nullable',
             'detail_alamat' => 'nullable',
-            'photo' => 'required|image|max:2048'
+            'photo' => 'required|image|mimes:jpg,jpeg,png|max:2048'
+        ], [
+            'required' => 'Kolom :attribute wajib diisi.',
+            'image' => 'File :attribute harus berupa gambar (JPG atau PNG).',
+            'mimes' => 'Format :attribute harus JPG, JPEG, atau PNG.',
+            'max.file' => 'Ukuran :attribute maksimal 2 MB. Silakan pilih foto yang lebih kecil.',
+        ], [
+            'negara' => 'Negara',
+            'provinsi' => 'Provinsi',
+            'kabupaten' => 'Kabupaten/Kota',
+            'kecamatan' => 'Kecamatan',
+            'desa' => 'Desa/Kelurahan',
+            'photo' => 'Foto Profil',
         ]);
 
         $path = $request->file('photo')->store('profiles', 'public');
