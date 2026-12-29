@@ -8,6 +8,7 @@ use App\Models\UserBiodataValue;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class UserBiodataController extends Controller
 {
@@ -35,10 +36,12 @@ public function store(Request $request)
 {
     $fields = BiodataField::all();
     $rules = [];
+    $attributes = [];
     $userId = Auth::id();
 
     foreach ($fields as $field) {
         $key = "biodata.{$field->id}";
+        $attributes[$key] = $field->name;
 
         // CEK APAKAH DATA SUDAH ADA DI DB
         $existingValue = UserBiodataValue::where('user_id', $userId)
@@ -53,12 +56,17 @@ public function store(Request $request)
         if ($field->type === 'file') {
             // Validasi file hanya dilakukan JIKA user benar-benar mengupload file baru
             if ($request->hasFile($key)) {
-                $rules[$key] .= '|file|mimes:jpg,png,pdf|max:2048';
+                $rules[$key] .= '|file|mimes:jpg,jpeg,png,pdf|max:2048';
             }
         }
     }
 
-    $request->validate($rules);
+    $request->validate($rules, [
+        'required' => 'Kolom :attribute wajib diisi sebelum melanjutkan.',
+        'file' => 'Kolom :attribute harus berupa berkas yang valid.',
+        'mimes' => 'Format berkas :attribute harus berupa JPG, JPEG, PNG, atau PDF.',
+        'max.file' => 'Ukuran berkas :attribute maksimal 2 MB (2048 KB). Silakan perkecil ukuran file Anda.',
+    ], $attributes);
 
     DB::transaction(function () use ($request, $fields, $userId) {
         foreach ($fields as $field) {

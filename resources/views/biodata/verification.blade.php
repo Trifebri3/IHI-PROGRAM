@@ -81,28 +81,64 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-xs font-bold uppercase text-slate-700">Salinan KTP</label>
-                        <input type="file" name="ktp" class="w-full p-2 border rounded-xl text-xs @error('ktp') border-rose-500 bg-rose-50/10 @enderror">
+                        <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Salinan KTP <span class="text-rose-500">*</span></label>
+                        <input type="file" name="ktp" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                               onchange="previewVerifImg(this, 'ktp-preview', 'ktp-err')"
+                               class="w-full p-2 border rounded-xl text-xs @error('ktp') border-rose-500 bg-rose-50/10 @enderror">
+                        <p class="text-[11px] text-slate-500 mt-1">Format: JPG, PNG, atau PDF &bull; Maksimal 2 MB. Pastikan tulisan KTP terbaca jelas.</p>
+                        <div id="ktp-preview" class="hidden mt-2"></div>
+                        <p id="ktp-err" class="hidden text-[11px] text-rose-600 font-bold mt-1"></p>
                         @if($verification?->ktp_path)
                             <p class="text-[10px] text-emerald-600 mt-1">Dokumen lama tersedia</p>
                         @endif
                         @error('ktp')
-                            <p class="text-xs text-rose-655 mt-1 font-extrabold">{{ $message }}</p>
+                            <p class="text-xs text-rose-600 mt-1 font-extrabold">&#9888; {{ $message }}</p>
                         @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-bold uppercase text-slate-700">Pas Foto</label>
-                        <input type="file" name="photo" class="w-full p-2 border rounded-xl text-xs @error('photo') border-rose-500 bg-rose-50/10 @enderror">
+                        <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Pas Foto <span class="text-rose-500">*</span></label>
+                        <input type="file" name="photo" accept="image/jpeg,image/png"
+                               onchange="previewVerifImg(this, 'photo-preview', 'photo-err')"
+                               class="w-full p-2 border rounded-xl text-xs @error('photo') border-rose-500 bg-rose-50/10 @enderror">
+                        <p class="text-[11px] text-slate-500 mt-1">Format: JPG atau PNG &bull; Maksimal 2 MB. Wajah terlihat jelas.</p>
+                        <div id="photo-preview" class="hidden mt-2"></div>
+                        <p id="photo-err" class="hidden text-[11px] text-rose-600 font-bold mt-1"></p>
                         @error('photo')
-                            <p class="text-xs text-rose-655 mt-1 font-extrabold">{{ $message }}</p>
+                            <p class="text-xs text-rose-600 mt-1 font-extrabold">&#9888; {{ $message }}</p>
                         @enderror
                     </div>
                 </div>
 
-                <button type="submit" class="w-full py-4 bg-slate-950 text-white font-black rounded-2xl text-sm uppercase">
-                    Kirim Dokumen
+                <button type="submit" class="w-full py-4 bg-slate-950 hover:bg-black text-white font-black rounded-2xl text-sm uppercase transition">
+                    Kirim Dokumen Verifikasi
                 </button>
             </form>
+            <script>
+            function previewVerifImg(input, prevId, errId) {
+                const prev = document.getElementById(prevId);
+                const err = document.getElementById(errId);
+                if (prev) { prev.innerHTML = ''; prev.classList.add('hidden'); }
+                if (err) { err.textContent = ''; err.classList.add('hidden'); }
+                const f = input.files && input.files[0];
+                if (!f) return;
+                if (f.size > 2 * 1024 * 1024) {
+                    if (err) {
+                        err.textContent = '⚠ Ukuran file ' + (f.size / 1024 / 1024).toFixed(2) + ' MB melebihi batas 2 MB.';
+                        err.classList.remove('hidden');
+                    }
+                    input.value = '';
+                    return;
+                }
+                if (f.type.startsWith('image/') && prev) {
+                    const r = new FileReader();
+                    r.onload = e => {
+                        prev.innerHTML = '<img src="' + e.target.result + '" class="h-24 rounded-xl border border-emerald-300 object-cover" alt="Preview">';
+                        prev.classList.remove('hidden');
+                    };
+                    r.readAsDataURL(f);
+                }
+            }
+            </script>
         @endif
     </div>
 </div>

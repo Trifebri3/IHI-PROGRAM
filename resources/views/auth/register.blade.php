@@ -387,8 +387,22 @@
     </div>
 
     @if (session('error'))
-        <div class="mb-5 text-sm font-medium text-red-700 bg-red-50 p-3 rounded-xl border-l-4 border-red-500">
+        <div class="mb-5 text-sm font-medium text-red-700 bg-red-50 p-3.5 rounded-xl border-l-4 border-red-500">
             {{ session('error') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div id="registerErrorSummary" class="mb-5 p-4 rounded-2xl bg-red-50 border-2 border-red-300 text-red-900 text-xs shadow-sm">
+            <div class="font-extrabold text-red-800 mb-1.5 flex items-center gap-1.5">
+                <span>&#9888;&#65039;</span>
+                <span>Pendaftaran Belum Berhasil — Periksa Kolom Berikut:</span>
+            </div>
+            <ul class="list-disc list-inside space-y-1 font-medium">
+                @foreach ($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -457,16 +471,18 @@
 
         <div class="form-grid">
             <div class="input-group">
-                <label class="form-label" for="password">Kata Sandi</label>
-                <input id="password" type="password" name="password" required
-                       class="input-field" placeholder="••••••••">
-                @error('password') <div class="text-red-600 text-xs mt-1">{{ $message }}</div> @enderror
+                <label class="form-label" for="password">Kata Sandi <span class="text-red-500">*</span></label>
+                <input id="password" type="password" name="password" required minlength="8"
+                       class="input-field @error('password') border-red-500 bg-red-50/30 @enderror" placeholder="Minimal 8 karakter">
+                <div id="password-hint" class="text-[11px] text-gray-500 mt-1">Minimal 8 karakter (kombinasi huruf &amp; angka disarankan).</div>
+                @error('password') <div class="text-red-600 text-xs mt-1 font-semibold">&#9888; {{ $message }}</div> @enderror
             </div>
 
             <div class="input-group">
-                <label class="form-label" for="password_confirmation">Konfirmasi Kata Sandi</label>
-                <input id="password_confirmation" type="password" name="password_confirmation" required
-                       class="input-field" placeholder="••••••••">
+                <label class="form-label" for="password_confirmation">Konfirmasi Kata Sandi <span class="text-red-500">*</span></label>
+                <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8"
+                       class="input-field" placeholder="Ketik ulang kata sandi">
+                <div id="password-match-hint" class="text-[11px] text-gray-500 mt-1">Harus sama persis dengan kata sandi di samping.</div>
             </div>
         </div>
 
@@ -558,10 +574,10 @@
                         return;
                     }
 
-                    // Validasi panjang password minimal 6 karakter
-                    if (password.value.length < 6) {
+                    // Validasi panjang password minimal 8 karakter (sesuai Rules\Password::defaults)
+                    if (password.value.length < 8) {
                         e.preventDefault();
-                        showToast('Kata sandi minimal 6 karakter!');
+                        showToast('Kata sandi minimal 8 karakter!');
                         password.focus();
                         return;
                     }

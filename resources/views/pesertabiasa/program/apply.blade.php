@@ -27,7 +27,21 @@
             <button type="button" onclick="document.getElementById('draft-restored-banner').remove()" class="text-emerald-800 hover:text-emerald-950 font-bold px-1.5 text-sm">&times;</button>
         </div>
 
-        <form id="apply-program-form" action="{{ route('program.apply.store', $program->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5">
+        @if($errors->any())
+            <div id="apply-error-summary" class="mb-5 p-4 bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-2xl text-xs shadow-sm">
+                <div class="font-extrabold uppercase tracking-wide mb-1.5 flex items-center gap-1.5 text-rose-800">
+                    <span>&#9888;&#65039;</span>
+                    <span>Berkas Belum Terkirim — Periksa Kolom Berikut:</span>
+                </div>
+                <ul class="list-disc list-inside space-y-1 font-semibold">
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form id="apply-program-form" action="{{ route('program.apply.store', $program->id) }}" method="POST" enctype="multipart/form-data" class="space-y-5" novalidate>
             @csrf
 
             @if($isStageLocked)
@@ -965,6 +979,45 @@
                 form.addEventListener('submit', (e) => {
                     if (isSubmitted) {
                         e.preventDefault();
+                        return;
+                    }
+
+                    // Validasi ramah awam untuk seluruh kolom wajib sebelum konfirmasi
+                    let firstMissingCard = null;
+                    form.querySelectorAll('[required]').forEach(el => {
+                        const card = el.closest('[id^="field-card-"]') || el.parentElement;
+                        let isEmpty = false;
+                        if (el.type === 'checkbox' || el.type === 'radio') {
+                            const group = form.querySelectorAll(`[name="${el.name}"]`);
+                            isEmpty = !Array.from(group).some(g => g.checked);
+                        } else if (el.type === 'file') {
+                            isEmpty = !el.files || el.files.length === 0;
+                        } else {
+                            isEmpty = !String(el.value || '').trim();
+                        }
+
+                        let msgEl = card ? card.querySelector('.client-required-msg') : null;
+                        if (isEmpty) {
+                            if (card) card.classList.add('border-rose-400', 'bg-rose-50/30');
+                            if (!msgEl && card) {
+                                msgEl = document.createElement('p');
+                                msgEl.className = 'client-required-msg text-xs text-rose-600 font-bold mt-1.5';
+                                msgEl.textContent = '⚠ Kolom wajib ini belum diisi. Silakan lengkapi terlebih dahulu.';
+                                card.appendChild(msgEl);
+                            } else if (msgEl) {
+                                msgEl.classList.remove('hidden');
+                            }
+                            if (!firstMissingCard) firstMissingCard = card || el;
+                        } else {
+                            if (card) card.classList.remove('border-rose-400', 'bg-rose-50/30');
+                            if (msgEl) msgEl.classList.add('hidden');
+                        }
+                    });
+
+                    if (firstMissingCard) {
+                        e.preventDefault();
+                        firstMissingCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        alert('Masih ada kolom wajib yang belum diisi (ditandai kotak merah). Silakan lengkapi terlebih dahulu.');
                         return;
                     }
 
