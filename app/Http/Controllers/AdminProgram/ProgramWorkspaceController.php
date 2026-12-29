@@ -1113,8 +1113,15 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
             ->where('program_stage_id', $stageId)
             ->whereNotNull('form_values')
             ->get();
-            
-        $callback = function() use ($submissions, $headers, $schema, $biodataSchemas, $globalBiodataFields, $id) {
+
+        $biodataSubmissionsByUser = \App\Models\ProgramBiodataSubmission::where('program_id', $id)
+            ->get()
+            ->keyBy('user_id');
+
+        $callback = function() use ($submissions, $headers, $schema, $biodataSchemas, $globalBiodataFields, $biodataSubmissionsByUser) {
+            if (ob_get_level() > 0) {
+                @ob_clean();
+            }
             $file = fopen('php://output', 'w');
             fprintf($file, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM UTF-8
             fwrite($file, "sep=;\n"); // Excel delimiter directive
@@ -1129,10 +1136,8 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
                 // Ambil data profil/biodata global
                 $userBiodataValues = $user->biodataValues->keyBy('biodata_field_id');
 
-                // Ambil data biodata tambahan dari table ProgramBiodataSubmission
-                $biodataSub = \App\Models\ProgramBiodataSubmission::where('user_id', $user->id)
-                    ->where('program_id', $id)
-                    ->first();
+                // Ambil data biodata tambahan dari hasil preload
+                $biodataSub = $biodataSubmissionsByUser->get($user->id);
                 $submittedAnswers = $biodataSub ? ($biodataSub->submitted_answers ?? []) : [];
 
                 $row = [
@@ -1155,37 +1160,23 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
                 foreach ($globalBiodataFields as $gField) {
                     $valObj = $userBiodataValues->get($gField->id);
                     $ansValue = $valObj ? $valObj->value : '-';
-                    
-                    if (is_array($ansValue)) {
-                        $ansValue = implode(', ', $ansValue);
-                    } elseif (is_string($ansValue) && (str_ends_with(strtolower($ansValue), '.jpg') || str_ends_with(strtolower($ansValue), '.png') || str_ends_with(strtolower($ansValue), '.jpeg') || str_ends_with(strtolower($ansValue), '.pdf'))) {
-                        $ansValue = asset('storage/' . $ansValue);
-                    }
-                    $row[] = $ansValue ?? '-';
+                    $row[] = $this->formatExportFieldValue($ansValue, null, true);
                 }
                 
                 // Tulis kolom biodata dinamis program
                 foreach ($biodataSchemas as $bSchema) {
                     $key = str_replace(' ', '_', $bSchema->field_name);
                     $ansValue = $submittedAnswers[$key] ?? ($submittedAnswers[$bSchema->field_name] ?? '-');
-                    
-                    if (is_array($ansValue)) {
-                        $ansValue = implode(', ', $ansValue);
-                    } elseif (is_string($ansValue) && (str_ends_with(strtolower($ansValue), '.jpg') || str_ends_with(strtolower($ansValue), '.png') || str_ends_with(strtolower($ansValue), '.jpeg') || str_ends_with(strtolower($ansValue), '.pdf'))) {
-                        $ansValue = asset('storage/' . $ansValue);
-                    }
-                    $row[] = $ansValue ?? '-';
+                    $row[] = $this->formatExportFieldValue($ansValue, null, true);
                 }
 
                 // Tulis jawaban kuesioner dinamis tahap
                 $values = collect($sub->form_values)->keyBy('field_name');
                 foreach ($schema as $field) {
-                    $fieldName = $field['name'];
-                    $fieldVal = isset($values[$fieldName]) ? $values[$fieldName]['value'] : '';
-                    if (($field['type'] === 'file' || $field['type'] === 'image') && $fieldVal) {
-                        $fieldVal = asset('storage/' . $fieldVal);
-                    }
-                    $row[] = $fieldVal;
+                    $fieldName = $field['name'] ?? '';
+                    $fieldType = $field['type'] ?? 'text';
+                    $fieldVal = isset($values[$fieldName]) ? ($values[$fieldName]['value'] ?? '') : '';
+                    $row[] = $this->formatExportFieldValue($fieldVal, $fieldType, false);
                 }
                 fputcsv($file, $row, ';');
             }
@@ -1200,6 +1191,44 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
             "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
             "Expires"             => "0"
         ]);
+    }
+
+    /**
+     * Format field value (string or multi-file/multi-select array) safely into a CSV-ready string.
+     */
+    private function formatExportFieldValue(mixed $value, ?string $type = null, bool $detectFileByExtension = false): string
+    {
+        if (is_null($value)) {
+            return '';
+        }
+
+        $isFileType = in_array($type, ['file', 'image'], true);
+        $hasFileExt = static fn (string $s): bool => (bool) preg_match('/\.(jpg|jpeg|png|webp|gif|pdf)$/i', $s);
+
+        if (is_array($value)) {
+            $formatted = [];
+            foreach ($value as $item) {
+                if (is_array($item)) {
+                    $item = implode(', ', array_map('strval', $item));
+                }
+                $itemStr = trim((string) $item);
+                if ($itemStr === '') {
+                    continue;
+                }
+                if (($isFileType || ($detectFileByExtension && $hasFileExt($itemStr))) && !str_starts_with($itemStr, 'http')) {
+                    $itemStr = asset('storage/' . ltrim($itemStr, '/'));
+                }
+                $formatted[] = $itemStr;
+            }
+            return implode(', ', $formatted);
+        }
+
+        $str = (string) $value;
+        if ($str !== '' && ($isFileType || ($detectFileByExtension && $hasFileExt($str))) && !str_starts_with($str, 'http')) {
+            return asset('storage/' . ltrim($str, '/'));
+        }
+
+        return $str;
     }
 
     public function exportStagePdf($id, $stageId)
@@ -1297,13 +1326,12 @@ public function saveApplicantScores(Request $request, $id, $registrationId)
                 
                 foreach ($values as $val) {
                     $ans = $val['value'] ?? '';
-                    if (($val['type'] === 'file' || $val['type'] === 'image') && $ans) {
-                        $ans = asset('storage/' . $ans);
-                    }
+                    $valType = $val['type'] ?? 'text';
+                    $ans = $this->formatExportFieldValue($ans, $valType, false);
                     fputcsv($file, [
                         $stage->name,
-                        $val['field_name'],
-                        $val['type'],
+                        $val['field_name'] ?? '-',
+                        $valType,
                         $ans
                     ], ';');
                 }
