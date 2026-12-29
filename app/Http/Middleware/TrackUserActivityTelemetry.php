@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\UserActivityEvent;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,10 +26,12 @@ class TrackUserActivityTelemetry
             }
 
             $path = '/' . ltrim($request->path(), '/');
-            if (
-                $request->is('livewire*', 'notifications*', 'session*', 'up', 'build/*', 'storage/*', 'images/*', 'favicon*')
-                || !Schema::hasTable('user_activity_events')
-            ) {
+            if ($request->is('livewire*', 'notifications*', 'session*', 'up', 'build/*', 'storage/*', 'images/*', 'favicon*')) {
+                return $response;
+            }
+
+            $hasTable = Cache::remember('schema_has_user_activity_events', 3600, fn () => Schema::hasTable('user_activity_events'));
+            if (!$hasTable) {
                 return $response;
             }
 
@@ -41,14 +44,11 @@ class TrackUserActivityTelemetry
                 $programId = (int) $m[1];
             }
 
-            $featureKey = $this->resolveFeatureKey($routeName, $path);
-            $eventType = $programId ? 'program_view' : ($eventId ? 'event_view' : 'page_view');
-
-            UserActivityEvent::create([
+            $payload = [
                 'user_id' => auth()->id(),
                 'session_id' => $request->hasSession() ? substr($request->session()->getId(), 0, 80) : null,
-                'event_type' => $eventType,
-                'feature_key' => $featureKey,
+                'event_type' => $programId ? 'program_view' : ($eventId ? 'event_view' : 'page_view'),
+                'feature_key' => $this->resolveFeatureKey($routeName, $path),
                 'route_name' => $routeName ? Str::limit($routeName, 120, '') : null,
                 'path' => Str::limit($path, 255, ''),
                 'program_id' => $programId,
@@ -59,7 +59,15 @@ class TrackUserActivityTelemetry
                     'referer' => Str::limit((string) $request->headers->get('referer', ''), 180, ''),
                 ],
                 'created_at' => now(),
-            ]);
+            ];
+
+            dispatch(static function () use ($payload) {
+                try {
+                    UserActivityEvent::create($payload);
+                } catch (\Throwable $e) {
+                    // Never disrupt user navigation if telemetry fails
+                }
+            })->afterResponse();
         } catch (\Throwable $e) {
             // Never disrupt user navigation if telemetry fails
         }

@@ -53,6 +53,15 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'country_code' => ['required', 'string'],
             'phone_number' => ['required', 'string'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+            'email.unique' => 'Email ini sudah terdaftar. Silakan masuk (Login) atau gunakan email lain.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok dengan kata sandi.',
+            'password.min' => 'Kata sandi minimal harus terdiri dari :min karakter.',
+            'phone_number.required' => 'Nomor telepon/WhatsApp wajib diisi.',
         ]);
 
         $user = DB::transaction(function () use ($request) {
@@ -98,7 +107,14 @@ class RegisteredUserController extends Controller
         }
 
         Auth::login($user);
-        \App\Services\ForumSyncService::syncUser($user);
+
+        dispatch(static function () use ($user) {
+            try {
+                \App\Services\ForumSyncService::syncUser($user);
+            } catch (\Throwable $e) {
+                \Log::warning('Forum sync deferred error: ' . $e->getMessage());
+            }
+        })->afterResponse();
 
         return redirect(route('dashboard', absolute: false));
     }

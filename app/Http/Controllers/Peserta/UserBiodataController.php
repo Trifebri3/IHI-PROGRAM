@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller; // WAJIB IMPORT INI
 use App\Models\BiodataField;
 use App\Models\UserBiodataValue;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -99,6 +100,8 @@ public function store(Request $request)
             // JIKA TIDAK ADA FILE DAN TIDAK ADA INPUTAN, JANGAN LAKUKAN APA-APA (BIARKAN DATA LAMA)
         }
     });
+
+    Cache::forget("user_biodata_ok_{$userId}");
 
     return redirect()->route('dashboard')->with('success', 'Biodata berhasil disimpan!');
 }
