@@ -132,6 +132,40 @@ function previewBiodataFile(input, previewId, errId) {
     const file = input.files && input.files[0];
     if (!file) return;
 
+    // Auto-kompres foto ringan di browser jika > 900 KB agar super cepat di HP
+    if (file.type.startsWith('image/') && file.size > 900 * 1024 && typeof DataTransfer !== 'undefined') {
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+                const maxDim = 1400;
+                let w = img.width, h = img.height;
+                if (w > maxDim || h > maxDim) {
+                    const ratio = Math.min(maxDim / w, maxDim / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                canvas.toBlob(blob => {
+                    if (blob && blob.size <= 2 * 1024 * 1024) {
+                        const dt = new DataTransfer();
+                        dt.items.add(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }));
+                        input.files = dt.files;
+                        if (prev) {
+                            prev.innerHTML = '<img src="' + canvas.toDataURL('image/jpeg', 0.82) + '" class="h-24 rounded-xl border border-emerald-300 object-cover shadow-xs" alt="Preview"><span class="block text-[10px] text-emerald-700 font-semibold mt-1">✓ Foto otomatis diringankan (' + Math.round(blob.size / 1024) + ' KB)</span>';
+                            prev.classList.remove('hidden');
+                        }
+                    }
+                }, 'image/jpeg', 0.82);
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        return;
+    }
+
     if (file.size > 2 * 1024 * 1024) {
         if (err) {
             err.textContent = '⚠ Ukuran file ' + (file.size / 1024 / 1024).toFixed(2) + ' MB melebihi batas 2 MB. Pilih file lebih kecil.';
@@ -160,6 +194,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const form = document.getElementById('biodata-form');
     if (!form) return;
+
+    // Silent Auto-Draft ringan untuk Biodata (hanya isi kolom yang masih kosong)
+    const BIO_DRAFT_KEY = 'ihi_biodata_draft_{{ auth()->id() }}';
+    let bioTimer = null;
+    try {
+        const saved = JSON.parse(localStorage.getItem(BIO_DRAFT_KEY) || '{}');
+        form.querySelectorAll('input:not([type="file"]):not([name="_token"]), select, textarea').forEach(el => {
+            if (!el.value && saved[el.name]) el.value = saved[el.name];
+        });
+    } catch (e) {}
+
+    const saveBioDraft = () => {
+        try {
+            const payload = {};
+            form.querySelectorAll('input:not([type="file"]):not([name="_token"]), select, textarea').forEach(el => {
+                if (el.value) payload[el.name] = el.value;
+            });
+            localStorage.setItem(BIO_DRAFT_KEY, JSON.stringify(payload));
+        } catch (e) {}
+    };
+    form.addEventListener('input', () => { clearTimeout(bioTimer); bioTimer = setTimeout(saveBioDraft, 350); });
+    form.addEventListener('change', () => { clearTimeout(bioTimer); bioTimer = setTimeout(saveBioDraft, 200); });
     form.addEventListener('submit', (e) => {
         let firstInvalid = null;
         form.querySelectorAll('[data-biodata-field]').forEach(card => {

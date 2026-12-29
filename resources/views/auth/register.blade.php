@@ -635,6 +635,70 @@
                 }, 3000);
             }
 
+            // --- Silent Auto-Draft (tanpa password) & Real-Time Password Hint ---
+            const REG_DRAFT_KEY = 'ihi_reg_draft_v1';
+            const draftFieldIds = ['name', 'username', 'email', 'phone_number'];
+            let regTimer = null;
+
+            function saveRegDraft() {
+                try {
+                    const data = {};
+                    draftFieldIds.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el && el.value) data[id] = el.value;
+                    });
+                    const cc = form?.querySelector('select[name="country_code"]');
+                    if (cc) data.country_code = cc.value;
+                    localStorage.setItem(REG_DRAFT_KEY, JSON.stringify(data));
+                } catch (e) {}
+            }
+
+            (function restoreRegDraft() {
+                try {
+                    const raw = localStorage.getItem(REG_DRAFT_KEY);
+                    if (!raw) return;
+                    const data = JSON.parse(raw);
+                    draftFieldIds.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el && !el.value && data[id]) el.value = data[id];
+                    });
+                    const cc = form?.querySelector('select[name="country_code"]');
+                    if (cc && data.country_code) cc.value = data.country_code;
+                } catch (e) {}
+            })();
+
+            if (form) {
+                form.addEventListener('input', () => {
+                    clearTimeout(regTimer);
+                    regTimer = setTimeout(saveRegDraft, 350);
+                });
+                const pwEl = document.getElementById('password');
+                const pwcEl = document.getElementById('password_confirmation');
+                const pwHint = document.getElementById('password-hint');
+                const pwcHint = document.getElementById('password-match-hint');
+                const syncPwHints = () => {
+                    if (pwEl && pwHint) {
+                        const ok = pwEl.value.length >= 8;
+                        pwHint.textContent = pwEl.value.length === 0 ? 'Minimal 8 karakter (kombinasi huruf & angka disarankan).' : (ok ? '✓ Panjang kata sandi memenuhi syarat' : '⚠ Kurang ' + (8 - pwEl.value.length) + ' karakter lagi (minimal 8)');
+                        pwHint.className = 'text-[11px] mt-1 ' + (pwEl.value.length === 0 ? 'text-gray-500' : (ok ? 'text-green-700 font-semibold' : 'text-amber-700 font-semibold'));
+                    }
+                    if (pwEl && pwcEl && pwcHint) {
+                        if (!pwcEl.value) {
+                            pwcHint.textContent = 'Harus sama persis dengan kata sandi di samping.';
+                            pwcHint.className = 'text-[11px] mt-1 text-gray-500';
+                        } else if (pwEl.value === pwcEl.value) {
+                            pwcHint.textContent = '✓ Kata sandi cocok';
+                            pwcHint.className = 'text-[11px] mt-1 text-green-700 font-semibold';
+                        } else {
+                            pwcHint.textContent = '✕ Konfirmasi kata sandi belum cocok';
+                            pwcHint.className = 'text-[11px] mt-1 text-red-600 font-semibold';
+                        }
+                    }
+                };
+                pwEl?.addEventListener('input', syncPwHints);
+                pwcEl?.addEventListener('input', syncPwHints);
+            }
+
             // Hapus loading overlay jika ada error dari server (setelah halaman selesai load)
             // Ini akan tetap aktif sampai halaman redirect, tidak masalah.
         })();

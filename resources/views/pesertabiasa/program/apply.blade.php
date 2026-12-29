@@ -676,7 +676,7 @@
                 timeout = setTimeout(() => func.apply(context, args), wait);
             };
         }
-        const debouncedSave = debounce(saveDraft, 1000);
+        const debouncedSave = debounce(saveDraft, 350);
 
         // Restore draft
         function restoreDraft() {
@@ -729,11 +729,7 @@
                 });
 
                 if (restoredCount > 0) {
-                    addLog('Sistem', `Menemukan draf lokal. ${restoredCount} bidang input berhasil dipulihkan.`);
-                    const banner = document.getElementById('draft-restored-banner');
-                    if (banner) {
-                        banner.classList.remove('hidden');
-                    }
+                    addLog('Sistem', `Menemukan draf lokal. ${restoredCount} bidang input berhasil dipulihkan secara diam-diam.`);
                 }
             } catch (e) {
                 console.error('Gagal memulihkan draf:', e);
