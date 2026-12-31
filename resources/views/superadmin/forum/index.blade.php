@@ -11,8 +11,18 @@
     <!-- Top Header -->
     <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col md:flex-row md:justify-between md:items-center gap-4">
         <div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md uppercase tracking-wide">Community Governance</span>
+                @if($forumSynced ?? false)
+                    <span class="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md">Sinkron Live &bull; forum.instituthijauindonesia.or.id</span>
+                @else
+                    <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-md">Mode Fallback ({{ $forumSyncError ?? 'Offline' }})</span>
+                @endif
+                @if(($anomalousCount ?? 0) > 0)
+                    <span class="text-xs font-bold text-amber-900 bg-amber-100 px-2.5 py-1 rounded-md">
+                        {{ $anomalousCount }} Postingan Janggal Terdeteksi
+                    </span>
+                @endif
                 @if($pendingReports > 0)
                     <span class="text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-md uppercase tracking-wide animate-pulse">
                          {{ $pendingReports }} Laporan Menunggu
@@ -20,10 +30,10 @@
                 @endif
             </div>
             <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight mt-2">Green Forum Desk</h1>
-            <p class="text-xs text-slate-500 mt-1">Pusat analitik interaksi, moderasi laporan komunitas, pemantauan topik trending, dan kendali penindakan akun.</p>
+            <p class="text-xs text-slate-500 mt-1">Pusat analitik interaksi, deteksi postingan janggal, moderasi laporan komunitas, dan kendali akun tersinkron dengan Green Forum Web &amp; Aplikasi.</p>
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
-            <a href="{{ route('forum.index') }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-xs">
+            <a href="{{ route('sso.forum') }}" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition shadow-xs">
                 <span>Buka Green Forum</span>
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
             </a>
@@ -82,6 +92,55 @@
         </div>
     </div>
 
+    <!-- Section: Deteksi Postingan Janggal (Anomaly Radar) -->
+    <div class="bg-white rounded-2xl border border-amber-200 shadow-sm p-5">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-base font-extrabold text-slate-900">Deteksi Postingan Janggal &amp; Terindikasi Pelanggaran</h2>
+                <p class="text-xs text-slate-500">Sistem otomatis menandai postingan yang dilaporkan, mengandung tautan mencurigakan, kata terlarang/spam, kapital berlebihan, atau duplikat berulang.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">{{ ($anomalousDiscussions ?? collect())->count() }} Temuan</span>
+        </div>
+
+        <div class="space-y-3">
+            @forelse(($anomalousDiscussions ?? collect()) as $anom)
+                <div class="p-4 rounded-xl border border-amber-200/80 bg-amber-50/40 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-900">{{ $anom->user->name ?? 'Pengguna' }}</span>
+                            <span class="text-slate-400">&bull; {{ $anom->created_at->diffForHumans(null, true) }}</span>
+                            @foreach(($anom->anomaly_reasons ?? []) as $reason)
+                                <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold text-[10px]">{{ $reason }}</span>
+                            @endforeach
+                        </div>
+                        <a href="{{ $anom->url ?? route('forum.public.show', $anom->id) }}" target="_blank" class="font-extrabold text-slate-950 text-sm hover:text-emerald-700 hover:underline block truncate">
+                            {{ $anom->title }}
+                        </a>
+                        <p class="text-slate-600 line-clamp-2">{{ \Illuminate\Support\Str::limit(strip_tags($anom->content), 160) }}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <form action="{{ route('superadmin.forum.discussion.takedown', $anom->id) }}" method="POST" onsubmit="return confirm('Takedown postingan janggal ini dari Green Forum?')">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-[11px] cursor-pointer">
+                                Takedown
+                            </button>
+                        </form>
+                        @if(!empty($anom->user->id))
+                            <form action="{{ route('superadmin.forum.user.restrict', $anom->user->id) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold rounded-xl text-[11px] cursor-pointer">
+                                    {{ ($anom->user->is_forum_restricted ?? false) ? 'Buka Batasan' : 'Batasi Akun' }}
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="p-6 text-center text-xs text-slate-400">Tidak ada postingan janggal yang terdeteksi saat ini.</div>
+            @endforelse
+        </div>
+    </div>
+
     <!-- Section: Top Trending Discussions (Skor Engagement) -->
     <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
         <div class="flex items-center justify-between mb-4">
@@ -103,12 +162,9 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <span class="font-bold text-slate-900">{{ $trend->user->name }}</span>
-                                @if($trend->user->isVerifiedAccount())
-                                    
-                                @endif
                                 <span class="text-slate-400 text-[11px]">• {{ $trend->created_at->diffForHumans(null, true) }}</span>
                             </div>
-                            <a href="{{ route('forum.public.show', $trend->id) }}" target="_blank" class="font-extrabold text-slate-950 text-sm hover:text-emerald-700 hover:underline block truncate mt-0.5">
+                            <a href="{{ $trend->url ?? route('forum.public.show', $trend->id) }}" target="_blank" class="font-extrabold text-slate-950 text-sm hover:text-emerald-700 hover:underline block truncate mt-0.5">
                                 {{ $trend->title }}
                             </a>
                         </div>
@@ -203,7 +259,7 @@
 
                             <td class="py-3 px-3 max-w-xs">
                                 @if($rep->discussion)
-                                    <a href="{{ route('forum.public.show', $rep->discussion->id) }}" target="_blank" class="font-extrabold text-slate-900 hover:text-emerald-700 block truncate">
+                                    <a href="{{ $rep->discussion->url ?? route('forum.public.show', $rep->discussion->id) }}" target="_blank" class="font-extrabold text-slate-900 hover:text-emerald-700 block truncate">
                                         {{ $rep->discussion->title }}
                                     </a>
                                     <div class="text-[10px] text-slate-500">
@@ -349,7 +405,7 @@
                                     <div class="text-[10px] text-slate-400">{{ $disc->created_at->diffForHumans(null, true) }}</div>
                                 </td>
                                 <td class="py-2.5 px-2 max-w-sm">
-                                    <a href="{{ route('forum.public.show', $disc->id) }}" target="_blank" class="font-extrabold text-slate-950 hover:text-emerald-700 block truncate">
+                                    <a href="{{ $disc->url ?? route('forum.public.show', $disc->id) }}" target="_blank" class="font-extrabold text-slate-950 hover:text-emerald-700 block truncate">
                                         {{ $disc->title }}
                                     </a>
                                     <p class="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{{ $disc->content }}</p>
